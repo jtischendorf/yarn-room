@@ -129,3 +129,4 @@ img.web{background:#fff;object-fit:contain!important;padding:5%}.yc .sw img.web{
 #bat .ask .a{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}#bat .ask .a button{border:1.500px solid #ddd1e4;border-radius:11px;padding:0 14px;font-weight:700;min-height:44px}#batD{width:100%;margin-top:12px}#scan .ctx .seg{align-self:end}
 #upd2{width:100%;margin:0 0 22px}#upd{margin-top:8px}#ver{margin:18px 0 0}
 .ctx .first{color:#fff}.ctx .first select{border:2.500px solid #ffc53d}
+.nm{grid-template-columns:minmax(0,1fr) 112px!important}.mk{margin-top:12px;padding:13px 16px;border-radius:12px;background:var(--bg);font-size:17px}
