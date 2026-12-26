@@ -56,9 +56,9 @@ async function find(code) {
   if (!v.found) try { v = await look(n, `https://go-upc.com/search?q=${n}`) } catch (e) { if (!/not reached/.test(e.message)) throw e } if (!v.found) return {found: false};
   v.hex = String(v.hex || '').replace(/^(?=[0-9a-f]{6}$)/i, '#'); v.img = /^https:\/\/[^\s"'<>]+$/.test(v.image || '') ? v.image : ''; return v;
 }
-// The yarn's real colors, from its picture. Done afterward, when nothing is waiting for a name.
-const tint = img => race(`Look at the picture at ${img}
-It shows yarn. Reply with JSON only: {"seen":boolean,"colors":[string]}. seen: true only if you could open and see the picture. colors: the 1 to 3 main colors of the yarn itself as #rrggbb, most common first, ignoring the label and background. Use one color for solid yarn.`, r => { const c = json(r.text()); return c.seen && opened(r).length ? (c.colors || []).slice(0, 3) : [] });
+// The yarn's real colors, from its picture, and its yards if the page didn't say. Done afterward, when nothing is waiting for a name.
+const tint = (img, name) => race(`Look at the picture at ${img}
+It shows yarn. Reply with JSON only: {"seen":boolean,"colors":[string],"yards":number}. seen: true only if you could open and see the picture. colors: the 1 to 3 main colors of the yarn itself as #rrggbb, most common first, ignoring the label and background. Use one color for solid yarn. yards: how many yards are in one regular skein of ${name}, read from the picture or from what you know for certain about it, or 0.`, r => { const c = json(r.text()); return {colors: c.seen && opened(r).length ? (c.colors || []).slice(0, 3) : [], yards: +c.yards || 0} });
 window.CLOUD = {live, start: () => auth.authStateReady().then(() => auth.currentUser ? enter(auth.currentUser) : screen('create')).catch(e => { console.error(e); screen('signin'); err(plain(e)) }), account: () => openAccount()};
 if (live) window.READ = {can: async () => !!model, find, tint, photo: async (p, b) => json((await model.generateContent([p, {inlineData: {mimeType: 'image/jpeg', data: await b64(b)}}])).response.text())};
 

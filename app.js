@@ -113,7 +113,7 @@ const FINDER = window.FINDER = {
     catch (e) { console.error(e); const m = (e.code || '') + e.message, slow = /429|quota|exhausted|overload|50[0-9]|fetch|network|timed? ?out/i.test(m); if (!/resting/.test(m)) tries[i] = (tries[i] || 0) + 1; if (slow && (tries[i] || 0) < 5) wait = /429|quota|exhausted/i.test(m) ? 8000 : [1500, 5000, 15000, 40000][tries[i] - 1] || 5000; else tried[i] = 1; after[i] = Date.now() + wait }
     flying.delete(i); SCAN.found?.(DB.yarn(i)); if (wait) setTimeout(FINDER.go, wait + 50); FINDER.go(); clearTimeout(poke); poke = setTimeout(FINDER.go, 1200);
   },
-  async paint(i, img) { flying.add(i); let wait = 0; try { const c = shades({colors: await READ.tint(img)}), y = DB.yarn(i); if (y?.tint) DB.change(() => { if (c.length && !y.pic) y.colors = c; delete y.tint }) } catch (e) { console.error(e); tries['t' + i] = (tries['t' + i] || 0) + 1; if (tries['t' + i] > 2) { const y = DB.yarn(i); if (y?.tint) DB.change(() => { delete y.tint }) } else after[i] = Date.now() + (wait = 20000) } flying.delete(i); setTimeout(FINDER.go, wait || 4000) }
+  async paint(i, img) { flying.add(i); let wait = 0; try { const o = DB.yarn(i), r = await READ.tint(img, [yLine(o), o.color].join(' ')), c = shades(r), y = DB.yarn(i); if (y?.tint) DB.change(() => { if (c.length && !y.pic) y.colors = c; if (!y.yards && r.yards > 0 && r.yards < 2000) y.yards = Math.round(r.yards); delete y.tint }) } catch (e) { console.error(e); tries['t' + i] = (tries['t' + i] || 0) + 1; if (tries['t' + i] > 2) { const y = DB.yarn(i); if (y?.tint) DB.change(() => { delete y.tint }) } else after[i] = Date.now() + (wait = 20000) } flying.delete(i); setTimeout(FINDER.go, wait || 4000) }
 };
 addEventListener('online', () => FINDER.go());
 
