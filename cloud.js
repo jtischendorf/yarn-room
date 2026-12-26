@@ -1,0 +1,128 @@
+// Accounts and cloud saving for the live site. With config.js left blank, none of this runs.
+{
+const cfg = window.YARN_CONFIG || {}, live = !!(cfg.firebase?.apiKey && cfg.firebase?.projectId), F = window.FB, $ = i => document.getElementById(i);
+let auth, fs, model, web, uid = null, stops = [];
+const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+if (live) {
+  const app = F.initializeApp(cfg.firebase);
+  if (cfg.coverKey) try {
+    F.initializeAppCheck(app, {provider: new F.ReCaptchaEnterpriseProvider(cfg.coverKey), isTokenAutoRefreshEnabled: true});
+    const ai = F.getAI(app, {backend: new F.GoogleAIBackend()});
+    model = F.getGenerativeModel(ai, {model: cfg.model, generationConfig: {responseMimeType: 'application/json'}}); web = F.getGenerativeModel(ai, {model: cfg.model, tools: [{googleSearch: {}}]});
+  } catch (e) { console.error(e) }
+  auth = F.initializeAuth(app, {persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence]});
+  // Keeps a copy on the device: the stash opens with no signal and sends changes later.
+  fs = F.initializeFirestore(app, {ignoreUndefinedProperties: true, localCache: F.persistentLocalCache({tabManager: F.persistentMultipleTabManager()})});
+  if (cfg.test) { F.connectAuthEmulator(auth, cfg.test.auth, {disableWarnings: true}); F.connectFirestoreEmulator(fs, '127.0.0.1', cfg.test.fs) }
+}
+
+// ---- saving. Each skein color, project and tote is one record. The history is kept in one record per month.
+const col = c => F.collection(fs, 'users', uid, c), rec = (c, k) => F.doc(fs, 'users', uid, c, k), member = () => F.doc(fs, 'members', uid), LISTS = ['yarn', 'made', 'totes'];
+const bad = e => { console.error(e); window.UI.toast(e.code === 'resource-exhausted' ? 'Today’s free limit is used up. Changes are kept here and will sync tomorrow.' : 'That change couldn’t be saved. Please try it again.') };
+const month = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') }, where = {};
+function push(d) {
+  const logs = {}, ops = []; for (const [k, t] of d) { const i = k.indexOf('/'), c = k.slice(0, i), id = k.slice(i + 1);
+    if (c === 'log') { if (t) where[id] = month(JSON.parse(t).t); (logs[where[id] || month(Date.now())] ||= {})[id] = t || '' } else if (c === 'info') ops.push(w => w.set(rec('info', 'settings'), {[id]: t == null ? null : JSON.parse(t)}, {merge: true})); else ops.push(t == null ? w => w.delete(rec(c, id)) : w => w.set(rec(c, id), JSON.parse(t))) }
+  for (const [m, x] of Object.entries(logs)) { const e = Object.entries(x); for (let i = 0; i < e.length; i += 500) ops.push(w => w.set(rec('log', m), {m: Object.fromEntries(e.slice(i, i + 500))}, {merge: true})) }
+  for (let i = 0; i < ops.length; i += 100) { const w = F.writeBatch(fs); ops.slice(i, i + 100).forEach(f => f(w)); w.commit().catch(bad) }
+}
+function listen() {
+  const D = window.DB; D.empty(); D.live = true; D.ready = false; D.push = push; D.redraw(); let first = false; const got = {}, done = (k, s) => { if (!s.metadata.fromCache || s.size) got[k] = 1; if (!D.ready && LISTS.every(c => got[c])) { D.ready = true } if (k === 'totes' && !s.metadata.fromCache && !first) { first = true; if (!s.size && !D.s.totes.length) D.change(() => D.newTote('', '', '#1c7c7d')) } D.redraw() };
+  const same = (c, k) => { const x = D.s[c].find(x => x.id === k); return x && JSON.stringify(x) }; stops.forEach(f => f());
+  stops = [...LISTS.map(c => F.onSnapshot(col(c), {includeMetadataChanges: true}, s => { s.docChanges().forEach(x => { const k = x.doc.id; if (x.type === 'removed') D.put(c + '/' + k, null); else { const t = JSON.stringify(x.doc.data()); if (t !== same(c, k)) D.put(c + '/' + k, t) } }); done(c, s) }, bad)),
+    F.onSnapshot(col('log'), s => { s.docChanges().forEach(x => { for (const [id, t] of Object.entries(x.doc.data()?.m || {})) { where[id] = x.doc.id; if (t !== (same('log', id) || '')) D.put('log/' + id, t || null) } }); D.redraw() }, bad),
+    F.onSnapshot(col('info'), s => { s.docs.forEach(d => { for (const [k, v] of Object.entries(d.data())) D.put('info/' + k, v == null ? null : JSON.stringify(v)) }); D.redraw() }, bad)];
+}
+
+// ---- reading labels and looking up barcodes, with Google's model
+const b64 = b => new Promise((ok, no) => { const r = new FileReader; r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(b) });
+const json = t => JSON.parse(t.match(/\{[\s\S]*\}/)[0]);
+window.CLOUD = {live, start: () => auth.authStateReady().then(() => auth.currentUser ? enter(auth.currentUser) : screen('create')).catch(e => { console.error(e); screen('signin'); err(plain(e)) }), account: () => openAccount()};
+if (live) window.READ = {can: async () => !!model, web: async p => web ? json((await web.generateContent(p)).response.text()) : null, photo: async (p, b) => json((await model.generateContent([p, {inlineData: {mimeType: 'image/jpeg', data: await b64(b)}}])).response.text())};
+
+// ---- sign in
+let mode = 'create', working = false, anyone = false;
+const joinRef = () => F.doc(fs, 'config', 'join'), codeBox = () => { const on = /create|finish/.test(mode) && !anyone; $('w-code').hidden = !on; $('s-code').disabled = !on; if (mode === 'finish') $('s-p').textContent = anyone ? 'One more tap and your yarn room is ready.' : T.finish[1] };
+const T = {
+  create: ['Create your account', 'Your stash is private, and it follows you to any phone or computer.', 'Create account', 'email pass code'],
+  signin: ['Welcome back', 'Sign in to open your yarn room.', 'Sign in', 'email pass'],
+  finish: ['Almost there', 'Add your invite code to finish.', 'Open my yarn room', 'code'],
+  forgot: ['Reset your password', 'Enter your email and we’ll send a link to choose a new one.', 'Send link', 'email']};
+const err = t => { $('s-err').textContent = t || ''; $('s-err').hidden = !t }, good = t => { $('s-ok').textContent = t || ''; $('s-ok').hidden = !t };
+function screen(m) {
+  mode = m; const on = T[m][3].split(' '); $('auth').hidden = false; $('app').hidden = true;
+  $('s-h').textContent = T[m][0]; $('s-p').textContent = T[m][1]; $('s-go').textContent = T[m][2];
+  for (const k of ['email', 'pass', 'code']) { $('w-' + k).hidden = !on.includes(k); $('s-' + k).disabled = !on.includes(k) }
+  $('s-pass').value = ''; $('s-pass').autocomplete = m === 'signin' ? 'current-password' : 'new-password'; $('s-hint').hidden = m === 'signin';
+  $('s-swap').textContent = {create: 'I already have an account', signin: 'Create an account', finish: 'Use a different account', forgot: 'Back to sign in'}[m];
+  $('s-forgot').hidden = m !== 'signin'; err(''); good(''); codeBox();
+  if (live && /create|finish/.test(m)) F.getDocFromServer(joinRef()).then(s => { anyone = s.data()?.open === true; codeBox() }).catch(() => {});
+}
+const plain = e => ({'auth/email-already-in-use': 'That email already has an account. Try signing in.', 'auth/invalid-credential': 'That email and password don’t match.', 'auth/wrong-password': 'That email and password don’t match.', 'auth/user-not-found': 'That email and password don’t match.', 'auth/weak-password': 'Please choose a longer password.', 'auth/password-does-not-meet-requirements': 'Please choose a stronger password.', 'auth/invalid-email': 'Please check that email address.', 'auth/too-many-requests': 'Too many tries. Please wait a few minutes.', 'auth/network-request-failed': 'No connection. Check your internet and try again.', 'auth/user-disabled': 'This account has been turned off.', 'auth/operation-not-allowed': 'Email sign-in isn’t turned on in Firebase yet.', unavailable: 'No connection. Check your internet and try again.'}[e.code] || e.say || 'That didn’t work. Please try again.');
+async function join(user) {
+  uid = user.uid;
+  try { await F.setDoc(member(), {code: $('s-code').value.trim(), email: user.email, joined: Date.now()}) } catch (e) { uid = null; throw e.code === 'permission-denied' ? {code: 'invite', say: $('s-code').value.trim() ? 'That invite code isn’t right.' : 'Please enter your invite code.'} : e }
+}
+$('s-form').onsubmit = async e => {
+  e.preventDefault(); err(''); good(''); if (working) return; working = true; $('s-go').disabled = true;
+  const email = $('s-email').value.trim(), pass = $('s-pass').value;
+  try {
+    if (mode === 'forgot') { await F.sendPasswordResetEmail(auth, email); good(`If ${email} has an account, a link is on its way. Check your spam folder too.`) }
+    else if (mode === 'signin') await enter((await F.signInWithEmailAndPassword(auth, email, pass)).user);
+    else if (mode === 'finish') { await join(auth.currentUser); await enter(auth.currentUser) }
+    else { const {user} = await F.createUserWithEmailAndPassword(auth, email, pass);
+      try { await join(user) } catch (x) { if (x.code === 'invite') await F.deleteUser(user); throw x }
+      await enter(user) }
+  } catch (x) { console.error(x); err(plain(x)) } finally { working = false; $('s-go').disabled = false }
+};
+$('s-swap').onclick = async () => { if (mode === 'finish') await F.signOut(auth); screen(mode === 'create' || mode === 'forgot' || mode === 'finish' ? 'signin' : 'create') };
+$('s-forgot').onclick = () => screen('forgot');
+async function enter(user) {
+  uid = user.uid; let m; try { m = await wait(F.getDocFromServer(member()), navigator.onLine ? 6000 : 1) } catch (e) { console.error(e) }
+  if (m && !m.exists()) return screen('finish');
+  $('auth').hidden = true; $('app').hidden = false; $('p-mail').textContent = user.email;
+  if (m && !m.data().email) F.updateDoc(member(), {email: user.email}).catch(() => {});
+  F.getDocFromServer(access()).then(s => { code = s.data()?.code || ''; $('own').hidden = false; return F.getDocFromServer(joinRef()) }).then(s => { anyone = s.data()?.open === true; showOpen() }).catch(() => {});
+  listen();
+}
+
+// ---- account
+$('acX').onclick = () => $('acct').close();
+const openAccount = () => { $('p-msg').textContent = ''; $('acct').showModal(); if (!$('own').hidden) { $('o-code').value = code; tell(''); people() } };
+const say = t => $('p-msg').textContent = t, recheck = p => F.reauthenticateWithCredential(auth.currentUser, F.EmailAuthProvider.credential(auth.currentUser.email, p));
+const act = f => async e => { e.preventDefault(); const b = e.submitter || e.target; b.disabled = true; say(''); try { await f() } catch (x) { console.error(x); say(plain(x)) } b.disabled = false };
+$('p-p').onsubmit = act(async () => { await recheck($('p-old').value); await F.updatePassword(auth.currentUser, $('p-new').value); $('p-p').reset(); say('Password changed.') });
+const leave = async () => { stops.forEach(f => f()); await F.signOut(auth); await F.terminate(fs); await F.clearIndexedDbPersistence(fs).catch(() => {}); location.reload() };
+$('p-out').onclick = act(async () => { if (!await wait(F.waitForPendingWrites(fs).then(() => true), 5000)) return say('Some changes haven’t synced yet. Connect to the internet, then sign out.'); await leave() });
+$('p-d').onsubmit = act(async () => { await recheck($('p-dp').value); stops.forEach(f => f());
+  for (const c of [...LISTS, 'log', 'info']) { const l = (await F.getDocs(col(c))).docs; for (let i = 0; i < l.length; i += 400) { const w = F.writeBatch(fs); l.slice(i, i + 400).forEach(d => w.delete(d.ref)); await w.commit() } }
+  await F.deleteDoc(member()); await F.deleteUser(auth.currentUser); await leave() });
+
+// ---- owner tools: only the owner's email can use these, and the database rules enforce that
+const access = () => F.doc(fs, 'config', 'access'), tell = t => { $('o-t').textContent = t };
+let code = '';
+const showOpen = () => { $('o-open').checked = anyone; $('o-open').disabled = false; $('o-s').textContent = anyone ? 'On. Anyone who finds the link can make an account.' : 'Off. New people need the invite code.' };
+$('o-open').onchange = async e => { const v = e.target.checked; e.target.disabled = true; tell(''); try { await F.setDoc(joinRef(), {open: v}); anyone = v } catch (x) { console.error(x); tell(plain(x)) } showOpen(); $('o-open').focus() };
+$('o-c').onsubmit = async e => { e.preventDefault(); const v = $('o-code').value.trim(); if (v.length < 6) return tell('Use at least 6 characters.');
+  e.submitter && (e.submitter.disabled = true); try { await F.setDoc(access(), {code: v}); code = v; tell(anyone ? 'Saved. It isn’t needed while anyone can join.' : 'Saved. New people need this code to join.') } catch (x) { console.error(x); tell(plain(x)) } e.submitter && (e.submitter.disabled = false) };
+$('o-inv').onclick = async () => { if (!code && !anyone) return tell('Save an invite code first.'); const t = `Here’s your yarn app: ${location.origin + location.pathname}${anyone ? '' : '\nYour invite code: ' + code}`;
+  try { await navigator.clipboard.writeText(t); tell('Invite copied. Paste it into a text or email.') } catch { tell(t) } };
+async function people() {
+  const box = $('o-l'); try {
+    const all = (await F.getDocs(F.collection(fs, 'members'))).docs.map(d => ({id: d.id, ref: d.ref, ...d.data()})).sort((a, b) => (b.id === uid) - (a.id === uid) || (a.joined || 0) - (b.joined || 0));
+    $('o-n').textContent = all.length === 1 ? '1 person' : all.length + ' people';
+    box.replaceChildren(...all.map(r => { const li = document.createElement('li'), s = document.createElement('span'), n = document.createElement('small'); s.textContent = r.email || 'Email shows the next time they open the app';
+      n.textContent = [r.id === uid && 'You', r.joined && 'Joined ' + new Date(r.joined).toLocaleDateString(undefined, {month: 'short', day: 'numeric', year: 'numeric'})].filter(Boolean).join(', '); s.append(n); li.append(s);
+      if (r.id !== uid) { const b = document.createElement('button'); b.type = 'button'; b.className = 'plain'; b.textContent = 'Remove'; b.setAttribute('aria-label', 'Remove ' + (r.email || 'this person')); let sure = false;
+        b.onclick = async () => { if (!sure) { sure = true; b.textContent = 'Tap again to remove'; b.removeAttribute('aria-label'); return } b.disabled = true;
+          try { await F.deleteDoc(r.ref); await people(); tell(anyone ? 'Removed. They can rejoin while anyone can join.' : 'Removed. Change the invite code so they can’t rejoin.') } catch (x) { console.error(x); b.disabled = false; tell(plain(x)) } }; li.append(b) }
+      return li }));
+  } catch (x) { console.error(x); $('o-n').textContent = 'People'; tell('The list of people couldn’t load. ' + plain(x)) }
+}
+
+// ---- home screen
+const onHome = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true, ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+if (live && !onHome && (ios || /Android/.test(ua))) { $('a2h').hidden = false;
+  $('a2h-t').textContent = ios ? 'In Safari, tap Share, then Add to Home Screen. Open it from the new icon, then create your account there.' : 'In Chrome, tap the three dots, then Add to Home screen. Open it from the new icon.' }
+if (live && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}

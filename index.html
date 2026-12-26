@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The yarn room</title>
+<meta name="claude:search" content="A yarn stash inventory tracker, like a small warehouse system for knitting and crochet. Scan a skein's barcode to put it into a tote, take it out for a project, or move it. Totes have their own printable barcode labels. Finished pieces record the yarn that went into them and can be stored, donated, gifted or sold. Shows a banner knitted from the stash's colors, see-through totes, yarn grouped by weight and stats by week, month and year for yarn, finished pieces and donations.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Yarn room"><meta name="theme-color" content="#2a1533"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="auth" hidden><div class="gate"><div class="gk" aria-hidden="true"></div><div class="card"><div class="gt"><h1 id="s-h"></h1><p id="s-p"></p></div>
+ <div class="note" id="a2h" hidden><b>Put it on your phone first.</b> <span id="a2h-t"></span></div>
+ <form id="s-form"><label class="f" id="w-email">Email<input id="s-email" type="email" autocomplete="email" autocapitalize="none" required></label>
+ <label class="f" id="w-pass">Password<input id="s-pass" type="password" minlength="6" required><small id="s-hint">At least 6 characters</small></label>
+ <label class="f" id="w-code">Invite code<input id="s-code" maxlength="60" autocomplete="off" autocapitalize="none"><small>The app’s owner can leave this blank</small></label>
+ <p id="s-err" role="alert" hidden></p><p id="s-ok" role="status" hidden></p><button class="go" id="s-go"></button></form>
+ <div class="sw2"><button class="txt" id="s-swap"></button><button class="txt" id="s-forgot">Forgot password?</button></div><a href="privacy.html">Privacy</a></div></div></div>
+<div id="app" hidden><header class="hero"><canvas id="fabric" role="img" aria-label="Knitted fabric on a needle, striped in the colors of the stash"></canvas>
+ <div class="tagbox"><div class="in"><div class="tag"><h1>The yarn room</h1><p id="sum">Opening the totes…</p></div></div></div>
+ <button id="menu" aria-label="Menu: backup and settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></header>
+<div class="dock"><div class="in"><nav aria-label="Main">
+ <button data-go="totes" id="n-totes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 5h19v4h-19zM4 9l1.500 11h13L20 9M9.500 13h5"/></svg>Totes</button>
+ <button data-go="yarn" id="n-yarn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8.500"/><path d="M4 6.500c6-1 11 3 13.500 10M3 12c4-1 8 2 10 7M9 3c5 2 8 5 10 9M15 18.500c3 3 5 2 7 1.500"/></svg>Yarn</button>
+ <button class="scan" id="n-scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><path d="M2 7V3h4M18 3h4v4M22 17v4h-4M6 21H2v-4M7 8v8M10.500 8v8M13.500 8v8M17 8v8"/></svg>Scan</button>
+ <button data-go="made" id="n-made"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M8 3c2 2.500 6 2.500 8 0l5 3 2 7-4 1v7H5v-7l-4-1 2-7z"/></svg>Made</button>
+ <button data-go="stats" id="n-stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" aria-hidden="true"><path d="M4 21v-7M10 21V9M16 21v-9M22 21V3"/></svg>Stats</button>
+</nav></div></div>
+<main><div class="in"><p class="demo" id="demo" hidden><span><b>Sample stash.</b> These brands and barcodes are made up, so you can play.</span><button class="txt" data-act="fresh">Start with an empty one</button></p><div id="view"></div></div></main></div>
+<dialog id="sheet" aria-labelledby="shT"><button class="x" data-act="close" aria-label="Close">×</button><div id="shB"></div></dialog>
+<dialog id="scan" aria-labelledby="scT"><button class="x" data-act="noscan" aria-label="Close scanner">×</button><div class="sc"><h2 id="scT">Scan</h2>
+ <div class="seg" id="mode" role="group" aria-label="What are you doing?"><button data-m="in">Put away</button><button data-m="use">Use</button><button data-m="move">Move</button><button data-m="look">Look up</button></div>
+ <div class="ctx" id="ctx"></div>
+ <div id="cam" class="off"><video id="vid" playsinline muted hidden></video><p id="camT"></p></div>
+ <div id="res" role="status" hidden></div>
+ <form id="typ"><input id="typI" aria-label="Type a barcode number or a color name" placeholder="Or type a number or color" autocomplete="off" autocapitalize="none" required><button class="go">Enter</button></form>
+ <div class="lo"><button class="sec" id="ph">Use a photo</button><button class="sec" id="nobar">No barcode on it</button><button class="sec" id="try" hidden>Try a sample skein</button></div></div>
+ <input type="file" id="phF" accept="image/*" capture="environment" hidden></dialog>
+<dialog id="acct" aria-labelledby="acT"><button class="x" id="acX" aria-label="Close">×</button><div class="bd"><h2 id="acT">Account</h2><p>Signed in as <b id="p-mail"></b></p><p id="p-msg" role="status"></p>
+ <section id="own" aria-labelledby="owT" hidden><h3 id="owT">Owner tools</h3><p class="dim">Only you can see this.</p><label class="tog"><span>Anyone can join without a code<small id="o-s"></small></span><input type="checkbox" role="switch" id="o-open" aria-describedby="o-s" disabled></label>
+ <form id="o-c" class="or"><label class="f">Invite code<input id="o-code" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" required></label><button class="go">Save</button></form><button class="txt" id="o-inv">Copy an invite to send</button><p id="o-t" role="status"></p><h4 id="o-n">People</h4><ul id="o-l"></ul></section>
+ <details><summary>Change password</summary><form id="p-p"><label class="f">Current password<input id="p-old" type="password" autocomplete="current-password" required></label><label class="f">New password<input id="p-new" type="password" minlength="6" autocomplete="new-password" required></label><div class="acts"><button class="sec">Change password</button></div></form></details>
+ <details><summary>Delete my account</summary><form id="p-d"><p>This erases your login and the whole stash. It can’t be undone.</p><label class="f">Password<input id="p-dp" type="password" autocomplete="current-password" required></label><div class="acts"><button class="sec">Delete everything</button></div></form></details>
+ <div class="acts"><button class="sec" id="p-out">Sign out</button></div><a href="privacy.html" style="color:inherit">Privacy</a></div></dialog>
+<input type="file" id="picF" accept="image/*" capture="environment" hidden><input type="file" id="bakF" accept=".json,application/json" hidden>
+<div id="toast" role="status" hidden><span id="toT"></span><button id="toU">Undo</button></div>
+<script src="config.js"></script><script src="firebase.js"></script><script src="art.js"></script><script src="cloud.js"></script><script src="store.js"></script><script src="barcode.js"></script><script src="app.js"></script><script src="scan.js"></script>
+</body></html>
