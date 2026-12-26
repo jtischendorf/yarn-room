@@ -180,6 +180,8 @@ $('n-scan').onclick = () => { ctx.from = ''; if (!mvs.length) ctx.to = ''; wake(
 const wakeCam = () => { if (!$('scan').open || !cam) return; const p = ctx.pend; stop(); open(ctx.mode); ctx.pend = p };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeCam() }); for (const i of ['picF', 'phF']) { $(i).addEventListener('change', wakeCam); $(i).addEventListener('cancel', wakeCam) }
 window.SCAN = {ctx, open, code,
+  // Lets go of the camera while the label camera has it, and gives back a way to pick it up again.
+  rest() { const on = $('scan').open && !!cam; if (on) stop(); return () => { if (on && $('scan').open) { const p = ctx.pend; open(ctx.mode); ctx.pend = p } } },
   // Yarn with no barcode at all, about to be named from a photo.
   blank() { const t = ctx.tote || DB.s.totes[0].id, y = {id: DB.id('y'), codes: [], color: 'New item', brand: '', line: '', num: '', fiber: '', note: '', weight: '', yards: 0, colors: [], pic: '', stock: {}, wip: {}, parts: {}, partOut: {}, again: false, added: Date.now(), need: true}; DB.change(s => { s.yarn.push(y); DB.stock(y, t, 1); DB.log('in', {y: y.id, n: 1, tote: t}) }); rows.unshift({y: y.id, t, n: 1, l: DB.s.log.at(-1).id, made: true}); return y.id },
   stored(m, u) { after = {m, t: m.name, s: `${U.pl(m.qty, 'piece')} in ${U.toteName(m.tote)}`, undo: u} },

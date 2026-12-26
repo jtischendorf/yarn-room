@@ -73,7 +73,7 @@ async function find(code) {
 const tint = img => race(`Look at the picture at ${img}
 It shows yarn. Reply with JSON only: {"seen":boolean,"colors":[string]}. seen: true only if you could open and see the picture. colors: the 1 to 3 main colors of the yarn itself as #rrggbb, most common first, ignoring the label and background. Use one color for solid yarn.`, r => { const c = json(r.text()); return c.seen && opened(r).length ? (c.colors || []).slice(0, 3) : [] });
 window.CLOUD = {live, start: () => auth.authStateReady().then(() => auth.currentUser ? enter(auth.currentUser) : screen('create')).catch(e => { console.error(e); screen('signin'); err(plain(e)) }), account: at => openAccount(at), away, shares: () => can || away()};
-if (live) window.READ = {can: async () => !!model, find, tint, photo: async (p, b) => { const data = await b64(b); return Promise.any(eyes.map(async m => json((await m.generateContent([p, {inlineData: {mimeType: 'image/jpeg', data}}])).response.text()))) }};
+if (live) window.READ = {can: async () => !!model, find, tint, photo: async (p, l) => { const parts = await Promise.all([l].flat().map(async b => ({inlineData: {mimeType: 'image/jpeg', data: await b64(b)}}))); return Promise.any(eyes.map(async m => json((await m.generateContent([p, ...parts])).response.text()))) }};
 
 // ---- sign in
 let mode = 'create', working = false, anyone = false;

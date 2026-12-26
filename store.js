@@ -77,6 +77,6 @@ const ai = window.claude?.use ? window.claude.use('sample').catch(() => null) : 
 if (!window.CLOUD?.live) window.READ = {
   can: async () => !!await ai,
 find: async code => { const s = await ai; if (!s || !(await s.limits()).webSearch) return null; return s.json(ASK(code), {webSearch: true, modelTier: 'default'}) },
-  photo: async (p, blob) => (await ai).json(p, {images: [blob], modelTier: 'default'})
+  photo: async (p, l) => (await ai).json(p, {images: [l].flat(), modelTier: 'default'})
 };
 }
