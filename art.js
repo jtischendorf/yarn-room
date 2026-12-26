@@ -75,5 +75,24 @@ function labelPdf(list, size = 'one', start = 1) {
   let t = '%PDF-1.4\n'; const at = o.map((x, i) => { const n = t.length; t += `${i + 1} 0 obj\n${x}\nendobj\n`; return n }), x = t.length;
   return new Blob([t + `xref\n0 ${o.length + 1}\n0000000000 65535 f \n${at.map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size ${o.length + 1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`], {type: 'application/pdf'});
 }
-window.ART = {esc, cols, hue, skein, knit, piece, barcode, bars, labelPdf, kinds: Object.keys(KIND), mix, hsl};
+// ---- colors: which everyday color a shade is, and which colors are in a picture of a skein
+const FAM = {red: '#d2323a', pink: '#f08cb4', orange: '#f0812a', yellow: '#f4c92f', green: '#3f9a4c', teal: '#1fa3a0', blue: '#3672c9', purple: '#8449b0', brown: '#8a5a35', black: '#1d1a20', gray: '#97939c', white: '#fbf7ee'};
+const WORDS = {red: 'burgundy maroon crimson scarlet wine ruby cherry', pink: 'rose blush magenta fuchsia coral', orange: 'rust peach pumpkin tangerine', yellow: 'gold mustard lemon', green: 'olive sage mint lime emerald forest', teal: 'turquoise aqua cyan', blue: 'navy denim royal sky', purple: 'violet lavender lilac plum', brown: 'tan beige taupe camel chocolate', black: '', gray: 'grey silver charcoal', white: 'cream ivory ecru'}, WORD = Object.fromEntries(Object.entries(WORDS).flatMap(([f, w]) => [f, ...w.split(' ').filter(Boolean)].map(x => [x, f])));
+const family = (r, g, b) => { const m = Math.max(r, g, b), n = Math.min(r, g, b), c = (m - n) / 255, l = (m + n) / 510, h = m === n ? 0 : ((m === r ? (g - b) / (m - n) + 6 : m === g ? (b - r) / (m - n) + 2 : (r - g) / (m - n) + 4) * 60) % 360;
+  if (l < .12 || (l < .2 && c < .1)) return 'black'; if ((l > .86 && c < .12) || (l > .8 && c < .06)) return 'white'; if (c < .055) return 'gray'; if (h >= 20 && h < 70 && l > .8 && c < .22) return 'white';
+  if (h < 13 || h >= 345) return l > .66 ? 'pink' : 'red'; if (h < 42) return l < .36 || c < .4 ? 'brown' : 'orange'; if (h < 66) return h > 50 && l < .4 ? 'green' : c < .33 ? 'brown' : l < .3 ? 'green' : 'yellow'; if (h < 174) return 'green'; if (h < 196) return 'teal'; if (h < 250) return 'blue'; if (h < 302) return 'purple'; return l < .3 ? 'purple' : 'pink' };
+const chan = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)), hues = y => y.hues || [...new Set((y.colors || []).map(c => family(...chan(c))))];
+// Store pictures show a skein on white with the label across its middle. This drops the background and the label, and sorts what's left.
+function readColors(im) {
+  const k = Math.min(1, 450 / Math.max(im.naturalWidth, im.naturalHeight)), W = Math.round(im.naturalWidth * k), H = Math.round(im.naturalHeight * k), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data, bg = new Uint8Array(W * H), q = [];
+  for (let x = 0; x < W; x++) q.push(x, (H - 1) * W + x); for (let y = 0; y < H; y++) q.push(y * W, y * W + W - 1);
+  while (q.length) { const p = q.pop(), i = p * 4; if (bg[p] || (d[i + 3] > 40 && Math.min(d[i], d[i + 1], d[i + 2]) < 238)) continue; bg[p] = 1; const x = p % W; if (x) q.push(p - 1); if (x < W - 1) q.push(p + 1); if (p >= W) q.push(p - W); if (p < W * (H - 1)) q.push(p + W) }
+  let x0 = W, x1 = 0, y0 = H, y1 = 0; for (let p = 0; p < W * H; p++) if (!bg[p]) { const x = p % W, y = p / W | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) } if (x1 <= x0) return null;
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, F = {}; let N = 0;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const p = y * W + x, u = (x - x0) / w, v = (y - y0) / h, t = w >= h * .95 ? u : v; if (bg[p] || (t > .3 && t < .7) || v > .9 || v < .06) continue; const i = p * 4, m = Math.max(d[i], d[i + 1], d[i + 2]), a = (m - Math.min(d[i], d[i + 1], d[i + 2])) / 255, o = F[family(d[i], d[i + 1], d[i + 2])] ||= [0, 0, 0, 0, 0], z = (a + .05) * m * m; o[0] += d[i] * z; o[1] += d[i + 1] * z; o[2] += d[i + 2] * z; o[3] += z; o[4] += .3 + a; N += .3 + a }
+  // Shadows look gray, brown or black, so those have to cover more before they count.
+  const all = Object.entries(F).map(([f, o]) => [f, o[4] / N, '#' + o.slice(0, 3).map(z => Math.round(z / o[3]).toString(16).padStart(2, '0')).join('')]).sort((a, b) => b[1] - a[1]), at = Object.fromEntries(all), min = {white: .05, brown: .12, gray: .2, black: .15, red: .07}, l = all.filter(([f, n], i) => !i || (n >= (min[f] || .05) && !(f === 'pink' && (at.red || 0) > n * 5)));
+  return {hues: l.map(x => x[0]), colors: l.slice(0, 3).map(x => x[2])};
+}
+window.ART = {FAM, WORD, hues, readColors, esc, cols, hue, skein, knit, piece, barcode, bars, labelPdf, kinds: Object.keys(KIND), mix, hsl};
 }

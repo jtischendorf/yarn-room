@@ -129,3 +129,6 @@ img.web{background:#fff;object-fit:contain!important;padding:5%}.yc .sw img.web{
 #res .pk{display:grid;gap:4px;padding:12px 14px 0;font-weight:700;font-size:14px}#res .pk select{min-height:46px;border:1.500px solid #ddd1e4;border-radius:11px;background:#fff;color:#1c1024;padding:6px 12px;font-size:16px}
 @media(max-width:700px){.hero{height:158px}.tagbox{bottom:16px}#menu{bottom:16px}.tag{padding:10px 18px 9px}.tag h1{font-size:25px}.hd h2{font-size:26px}}
 @media(prefers-reduced-motion:reduce){#bat li.new,.dest.set select{animation:none}}
+
+/* colors in the yarn */
+.hues{display:flex;gap:8px;overflow-x:auto;padding:3px 3px 8px;margin:0 -3px 14px;scrollbar-width:none}.hues button{display:flex;align-items:center;gap:8px;flex:none;min-height:44px;padding:0 15px 0 9px;border-radius:22px;background:var(--card);box-shadow:var(--sh);font-weight:700;font-size:15px}.hues i{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 -3px 5px #0003,inset 0 2px 3px #fff7,0 0 0 1px #0002}.hues [aria-pressed=true]{background:var(--deep);color:#fff;box-shadow:0 0 0 2px var(--hot)}.hues .clr{padding:0 14px;background:none;box-shadow:none;text-decoration:underline}.hues.in{flex-wrap:wrap;margin-top:16px}.hues.in button{background:var(--bg);box-shadow:none}
