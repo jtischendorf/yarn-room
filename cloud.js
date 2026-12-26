@@ -101,9 +101,16 @@ async function enter(user) {
   listen();
 }
 
+// ---- versions: compares the number this page opened with to the one on the site now
+const VC = window.YARN_CONFIG || {}, VT = `Version ${VC.version}, ${VC.released}.`; let verAt = 0;
+async function version(now) { if (!live || (!now && Date.now() - verAt < 6e5)) return; verAt = Date.now(); $('ver').textContent = VT + ' Checking for updates…';
+  try { const v = (await (await fetch('config.js?' + Date.now(), {cache: 'no-store'})).text()).match(/version: "([^"]+)"/)?.[1], old = !!v && v !== VC.version; $('ver').textContent = VT + (old ? ` Version ${v} is ready.` : ' You have the newest version.'); $('upd').hidden = $('upd2').hidden = !old }
+  catch { $('ver').textContent = VT + ' Couldn’t check for updates.' } }
+$('upd').onclick = $('upd2').onclick = async e => { e.target.disabled = true; e.target.textContent = 'Updating…'; await Promise.allSettled(['./', 'index.html', 'app.css', 'art.js', 'store.js', 'cloud.js', 'app.js', 'scan.js', 'config.js'].map(f => fetch(f, {cache: 'reload'}))); location.reload() };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) version() }); setTimeout(version, 4000);
 // ---- account
 $('acX').onclick = () => $('acct').close();
-const openAccount = () => { $('p-msg').textContent = ''; $('acct').showModal(); if (!$('own').hidden) { $('o-code').value = code; tell(''); people() } };
+const openAccount = () => { $('p-msg').textContent = ''; $('acct').showModal(); version(true); if (!$('own').hidden) { $('o-code').value = code; tell(''); people() } };
 const say = t => $('p-msg').textContent = t, recheck = p => F.reauthenticateWithCredential(auth.currentUser, F.EmailAuthProvider.credential(auth.currentUser.email, p));
 const act = f => async e => { e.preventDefault(); const b = e.submitter || e.target; b.disabled = true; say(''); try { await f() } catch (x) { console.error(x); say(plain(x)) } b.disabled = false };
 $('p-p').onsubmit = act(async () => { await recheck($('p-old').value); await F.updatePassword(auth.currentUser, $('p-new').value); $('p-p').reset(); say('Password changed.') });

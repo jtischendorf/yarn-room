@@ -26,13 +26,14 @@
  <button data-go="made" id="n-made"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M8 3c2 2.500 6 2.500 8 0l5 3 2 7-4 1v7H5v-7l-4-1 2-7z"/></svg>Made</button>
  <button data-go="stats" id="n-stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" aria-hidden="true"><path d="M4 21v-7M10 21V9M16 21v-9M22 21V3"/></svg>Stats</button>
 </nav></div></div>
-<main><div class="in"><p class="demo" id="demo" hidden><span><b>Sample stash.</b> These brands and barcodes are made up, so you can play.</span><button class="txt" data-act="fresh">Start with an empty one</button></p><div id="view"></div></div></main></div>
+<main><div class="in"><button class="go" id="upd2" hidden>A new version is ready. Update now</button><p class="demo" id="demo" hidden><span><b>Sample stash.</b> These brands and barcodes are made up, so you can play.</span><button class="txt" data-act="fresh">Start with an empty one</button></p><div id="view"></div></div></main></div>
 <dialog id="sheet" aria-labelledby="shT"><button class="x" data-act="close" aria-label="Close">×</button><div id="shB"></div></dialog>
 <dialog id="scan" aria-labelledby="scT"><button class="x" data-act="noscan" aria-label="Close scanner">×</button><div class="sc"><h2 id="scT">Scan</h2>
  <div class="seg" id="mode" role="group" aria-label="What are you doing?"><button data-m="in">Put away</button><button data-m="use">Use</button><button data-m="move">Move</button><button data-m="look">Look up</button></div>
  <div class="ctx" id="ctx"></div>
  <div id="cam" class="off"><video id="vid" playsinline muted hidden></video><p id="camT"></p></div>
  <div id="res" role="status" hidden></div>
+ <div id="bat" hidden><h3 id="batH" role="status"></h3><ul id="batL"></ul><button class="go" id="batD">Done with this batch</button></div>
  <form id="typ"><input id="typI" aria-label="Type a barcode number or a color name" placeholder="Or type a number or color" autocomplete="off" autocapitalize="none" required><button class="go">Enter</button></form>
  <div class="lo"><button class="sec" id="ph">Use a photo</button><button class="sec" id="nobar">No barcode on it</button><button class="sec" id="try" hidden>Try a sample skein</button></div></div>
  <input type="file" id="phF" accept="image/*" capture="environment" hidden></dialog>
@@ -41,7 +42,7 @@
  <form id="o-c" class="or"><label class="f">Invite code<input id="o-code" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" required></label><button class="go">Save</button></form><button class="txt" id="o-inv">Copy an invite to send</button><p id="o-t" role="status"></p><h4 id="o-n">People</h4><ul id="o-l"></ul></section>
  <details><summary>Change password</summary><form id="p-p"><label class="f">Current password<input id="p-old" type="password" autocomplete="current-password" required></label><label class="f">New password<input id="p-new" type="password" minlength="6" autocomplete="new-password" required></label><div class="acts"><button class="sec">Change password</button></div></form></details>
  <details><summary>Delete my account</summary><form id="p-d"><p>This erases your login and the whole stash. It can’t be undone.</p><label class="f">Password<input id="p-dp" type="password" autocomplete="current-password" required></label><div class="acts"><button class="sec">Delete everything</button></div></form></details>
- <div class="acts"><button class="sec" id="p-out">Sign out</button></div><a href="privacy.html" style="color:inherit">Privacy</a></div></dialog>
+ <div class="acts"><button class="sec" id="p-out">Sign out</button></div><a href="privacy.html" style="color:inherit">Privacy</a><p id="ver" class="dim" role="status"></p><button class="go" id="upd" hidden>Update now</button></div></dialog>
 <input type="file" id="picF" accept="image/*" capture="environment" hidden><input type="file" id="bakF" accept=".json,application/json" hidden>
 <div id="toast" role="status" hidden><span id="toT"></span><button id="toU">Undo</button></div>
 <script src="config.js"></script><script src="firebase.js"></script><script src="art.js"></script><script src="cloud.js"></script><script src="store.js"></script><script src="barcode.js"></script><script src="app.js"></script><script src="scan.js"></script>

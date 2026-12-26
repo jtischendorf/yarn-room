@@ -6,7 +6,7 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || !u.href.startsWith(self.registration.scope)) return;
   e.respondWith((async () => {
     const c = await caches.open(C);
-    try { const r = await fetch(e.request, {cache: 'no-cache', signal: AbortSignal.timeout(6000)}); if (r.ok) e.waitUntil(c.put(e.request, r.clone())); return r }
+    try { const r = await fetch(e.request, {cache: 'no-cache', signal: AbortSignal.timeout(6000)}); if (r.ok && !u.search) e.waitUntil(c.put(e.request, r.clone())); return r }
     catch (x) { const r = await c.match(e.request, {ignoreSearch: true}); if (r) return r; throw x }
   })());
 });
