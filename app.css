@@ -128,3 +128,4 @@ img.web{background:#fff;object-fit:contain!important;padding:5%}.yc .sw img.web{
 .ct2{display:grid;grid-template-columns:44px 46px 44px}.ct2 button{height:44px;display:grid;place-items:center;border-radius:11px;background:#f1eaf5;color:#1c1024}.ct2 svg{width:20px}.ct2 input{border:0;background:none;text-align:center;font-weight:800;font-size:19px;font-family:inherit;color:inherit;width:46px;appearance:textfield;-moz-appearance:textfield}.ct2 input::-webkit-inner-spin-button{appearance:none}
 #bat .ask .a{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}#bat .ask .a button{border:1.500px solid #ddd1e4;border-radius:11px;padding:0 14px;font-weight:700;min-height:44px}#batD{width:100%;margin-top:12px}#scan .ctx .seg{align-self:end}
 #upd2{width:100%;margin:0 0 22px}#upd{margin-top:8px}#ver{margin:18px 0 0}
+.ctx .first{color:#fff}.ctx .first select{border:2.500px solid #ffc53d}
