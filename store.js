@@ -4,7 +4,7 @@ const KEY = 'yarn-room-4', OLD = ['yarn-room-3', 'yarn-room-2', 'yarn-room-1'], 
 let S = null, heard = () => {}, warn = () => {};
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch (e) { console.error(e); warn('This browser is out of room, so that change may not be kept. Save a backup from the menu.') } };
 // Every record as text, so a change can be found by comparing before and after.
-const LISTS = ['yarn', 'made', 'totes', 'log'], snap = () => { const m = new Map; for (const c of LISTS) for (const x of S[c]) m.set(c + '/' + x.id, JSON.stringify(x)); for (const k of ['size', 'demo', 'who']) if (S[k] !== undefined) m.set('info/' + k, JSON.stringify(S[k])); return m };
+const LISTS = ['yarn', 'made', 'totes', 'log'], snap = () => { const m = new Map; for (const c of LISTS) for (const x of S[c]) m.set(c + '/' + x.id, JSON.stringify(x)); for (const k of ['size', 'demo', 'who', 'names']) if (S[k] !== undefined) m.set('info/' + k, JSON.stringify(S[k])); return m };
 // Puts one record in place. The object itself stays the same, so open forms keep pointing at the right thing.
 const put = (key, text) => { const i = key.indexOf('/'), c = key.slice(0, i), k = key.slice(i + 1); if (c === 'info') { if (text == null) delete S[k]; else S[k] = JSON.parse(text); return }
   const l = S[c], at = l.findIndex(x => x.id === k); if (text == null) { if (at >= 0) l.splice(at, 1); return } const d = JSON.parse(text); if (at < 0) return void l.push(d); const o = l[at]; for (const p in o) if (!(p in d)) delete o[p]; Object.assign(o, d) };
@@ -13,15 +13,19 @@ const sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0), next = (l, p
 // y.stock: whole skeins by tote. y.parts: partial skeins by tote. y.wip and y.partOut: the same two, out of the totes
 // and being used, by project ('' = no project yet). A whole skein counts as used once; its leftover never counts again.
 const upgrade = d => { d.yarn.forEach(y => { y.wip ||= {}; y.parts ||= {}; y.partOut ||= {} }); if (d.v !== 2) { for (const l of d.log) if (l.k === 'use' && d.made.some(m => m.id === l.p && !m.done)) { const y = d.yarn.find(y => y.id === l.y); if (y) { y.wip[l.p] = (y.wip[l.p] || 0) + l.n; l.k = 'pull' } } d.v = 2 } return d };
+// Counts are saved as "one more" or "one less", so two people scanning at the same moment both count.
+const COUNTS = ['stock', 'wip', 'parts', 'partOut'];
 const DB = window.DB = {
+  // Who is using this phone, whose yarn room is open, and everyone who has worked in it. me is blank in the preview.
+  me: '', room: '', COUNTS, by: x => x.by || DB.room, crew: () => [...new Set([DB.room, ...Object.keys(S.names || {})])].filter(DB.nameOf), nameOf: u => u && (S.names?.[u] || (u === DB.room ? S.who : '')) || '', shared: () => DB.crew().length > 1,
   get s() { return S }, on: f => heard = f, onWarn: f => warn = f, id, sum,
   yarn: i => S.yarn.find(y => y.id === i), made: i => S.made.find(m => m.id === i), tote: i => S.totes.find(t => t.id === i),
   total: y => sum(y.stock), out: y => sum(y.wip), parts: y => sum(y.parts), partsOut: y => sum(y.partOut), has: y => sum(y.stock) + sum(y.parts), busy: y => sum(y.wip) + sum(y.partOut), bump(o, k, n) { const v = Math.max(0, (o[k] || 0) + n); if (v) o[k] = v; else delete o[k] }, left: m => m.done ? Math.max(0, m.qty - m.out.reduce((a, o) => a + o.n, 0)) : 0,
   byCode: c => S.yarn.filter(y => y.codes.includes(c)),
   // Every change goes through here, so any of them can be undone.
-  change(f) { const a = snap(); f(S); const b = snap(), d = []; for (const [k, t] of b) if (a.get(k) !== t) d.push([k, a.get(k) ?? null, t]); for (const [k, t] of a) if (!b.has(k)) d.push([k, t, null]); send(d.map(x => [x[0], x[2]])); heard();
+  change(f) { const a = snap(); f(S); if (DB.me) for (const c of ['yarn', 'made', 'log']) for (const x of S[c]) if (!x.by && !a.has(c + '/' + x.id)) x.by = DB.me; const b = snap(), d = []; for (const [k, t] of b) if (a.get(k) !== t) d.push([k, a.get(k) ?? null, t]); for (const [k, t] of a) if (!b.has(k)) d.push([k, t, null]); send(d.map(x => [x[0], x[2], x[1]])); heard();
     // Undo puts back only the parts of a record that this change touched, so anything filled in since then stays.
-    return () => { const now = snap(), out = []; for (const [k, was, is] of d) { let t = was; const cur = now.get(k); if (was && is && cur && was[0] === '{') { const w = JSON.parse(was), i = JSON.parse(is), c = JSON.parse(cur); for (const p of new Set([...Object.keys(w), ...Object.keys(i)])) if (JSON.stringify(w[p]) !== JSON.stringify(i[p])) { if (p in w) c[p] = w[p]; else delete c[p] } t = JSON.stringify(c) } put(k, t); out.push([k, t]) } send(out); heard() } },
+    return () => { const now = snap(), out = []; for (const [k, was, is] of d) { let t = was; const cur = now.get(k); if (was && is && cur && was[0] === '{') { const w = JSON.parse(was), i = JSON.parse(is), c = JSON.parse(cur); for (const p of new Set([...Object.keys(w), ...Object.keys(i)])) if (JSON.stringify(w[p]) !== JSON.stringify(i[p])) { if (COUNTS.includes(p) && w[p] && i[p] && c[p]) { for (const k of new Set([...Object.keys(w[p]), ...Object.keys(i[p])])) DB.bump(c[p], k, (w[p][k] || 0) - (i[p][k] || 0)) } else if (p in w) c[p] = w[p]; else delete c[p] } t = JSON.stringify(c) } put(k, t); out.push([k, t, cur ?? null]) } send(out); heard() } },
   push: null, live: false, ready: true, put, empty() { S = {v: 2, yarn: [], made: [], log: [], totes: []} }, upgrade: () => upgrade(S), redraw: () => heard('later'),
   log(k, d) { S.log.push({id: id('l'), t: now(), k, ...d}) },
   stock(y, tote, n) { const v = Math.max(0, (y.stock[tote] || 0) + n); if (v) y.stock[tote] = v; else delete y.stock[tote] },
@@ -41,8 +45,8 @@ const DB = window.DB = {
   wip: p => S.yarn.filter(y => y.wip[p] || y.partOut[p]).map(y => ({y, n: y.wip[p] || 0, part: y.partOut[p] || 0})),
   gone: () => S.made.flatMap(m => m.out.map(o => ({...o, m}))),
   backup: () => JSON.stringify({app: 'yarn-room', ...S}),
-  restore(t) { const d = JSON.parse(t); if (d.app !== 'yarn-room' || !['yarn', 'made', 'log', 'totes'].every(k => Array.isArray(d[k]))) throw Error('not a backup'); return DB.change(() => { S = upgrade({v: d.v, yarn: d.yarn, made: d.made, log: d.log, totes: d.totes, size: d.size, who: d.who || S.who}) }) },
-  clear() { return DB.change(() => { S = {v: 2, yarn: [], made: [], log: [], totes: [], ...(S.who && {who: S.who})}; DB.newTote('', '', '#1c7c7d') }) },
+  restore(t) { const d = JSON.parse(t); if (d.app !== 'yarn-room' || !['yarn', 'made', 'log', 'totes'].every(k => Array.isArray(d[k]))) throw Error('not a backup'); return DB.change(() => { S = upgrade({v: d.v, yarn: d.yarn, made: d.made, log: d.log, totes: d.totes, size: d.size, who: d.who || S.who, ...(S.names && {names: S.names})}) }) },
+  clear() { return DB.change(() => { S = {v: 2, yarn: [], made: [], log: [], totes: [], ...(S.who && {who: S.who}), ...(S.names && {names: S.names})}; DB.newTote('', '', '#1c7c7d') }) },
   start() { const get = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }; S = get(KEY);
     if (!S?.yarn) { S = OLD.map(get).find(d => d?.yarn && !(d.demo && [...d.yarn, ...d.made].every(x => /^[ym]\d+$/.test(x.id)))) || sample() } upgrade(S); heard() }
 };
