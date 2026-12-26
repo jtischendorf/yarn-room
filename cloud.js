@@ -20,16 +20,18 @@ if (live) {
 const col = c => F.collection(fs, 'users', uid, c), rec = (c, k) => F.doc(fs, 'users', uid, c, k), member = () => F.doc(fs, 'members', uid), LISTS = ['yarn', 'made', 'totes'];
 const bad = e => { console.error(e); window.UI.toast(e.code === 'resource-exhausted' ? 'Today’s free limit is used up. Changes are kept here and will sync tomorrow.' : 'That change couldn’t be saved. Please try it again.') };
 const month = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') }, where = {};
+// Yarn that's out with no project yet is kept under a blank name on the phone. The database refuses blank names, so there it's called '-'.
+const swap = (a, b) => d => { for (const f of ['wip', 'partOut']) if (d[f] && a in d[f]) { d[f] = {...d[f], [b]: d[f][a]}; delete d[f][a] } return d }, pack = swap('', '-'), unpack = swap('-', '');
 function push(d) {
   const logs = {}, ops = []; for (const [k, t] of d) { const i = k.indexOf('/'), c = k.slice(0, i), id = k.slice(i + 1);
-    if (c === 'log') { if (t) where[id] = month(JSON.parse(t).t); (logs[where[id] || month(Date.now())] ||= {})[id] = t || '' } else if (c === 'info') ops.push(w => w.set(rec('info', 'settings'), {[id]: t == null ? null : JSON.parse(t)}, {merge: true})); else ops.push(t == null ? w => w.delete(rec(c, id)) : w => w.set(rec(c, id), JSON.parse(t))) }
+    if (c === 'log') { if (t) where[id] = month(JSON.parse(t).t); (logs[where[id] || month(Date.now())] ||= {})[id] = t || '' } else if (c === 'info') ops.push(w => w.set(rec('info', 'settings'), {[id]: t == null ? null : JSON.parse(t)}, {merge: true})); else ops.push(t == null ? w => w.delete(rec(c, id)) : w => w.set(rec(c, id), pack(JSON.parse(t)))) }
   for (const [m, x] of Object.entries(logs)) { const e = Object.entries(x); for (let i = 0; i < e.length; i += 500) ops.push(w => w.set(rec('log', m), {m: Object.fromEntries(e.slice(i, i + 500))}, {merge: true})) }
   for (let i = 0; i < ops.length; i += 100) { const w = F.writeBatch(fs); ops.slice(i, i + 100).forEach(f => f(w)); w.commit().catch(bad) }
 }
 function listen() {
   const D = window.DB; D.empty(); D.live = true; D.ready = false; D.push = push; D.redraw(); let first = false; const got = {}, done = (k, s) => { if (!s.metadata.fromCache || s.size) got[k] = 1; if (!D.ready && LISTS.every(c => got[c])) { D.ready = true; setTimeout(window.FINDER.go, 3000) } if (k === 'totes' && !s.metadata.fromCache && !first) { first = true; if (!s.size && !D.s.totes.length) D.change(() => D.newTote('', '', '#1c7c7d')) } D.redraw() };
   const same = (c, k) => { const x = D.s[c].find(x => x.id === k); return x && JSON.stringify(x) }; stops.forEach(f => f());
-  stops = [...LISTS.map(c => F.onSnapshot(col(c), {includeMetadataChanges: true}, s => { s.docChanges().forEach(x => { const k = x.doc.id; if (x.type === 'removed') D.put(c + '/' + k, null); else { const t = JSON.stringify(x.doc.data()); if (t !== same(c, k)) D.put(c + '/' + k, t) } }); done(c, s) }, bad)),
+  stops = [...LISTS.map(c => F.onSnapshot(col(c), {includeMetadataChanges: true}, s => { s.docChanges().forEach(x => { const k = x.doc.id; if (x.type === 'removed') D.put(c + '/' + k, null); else { const t = JSON.stringify(unpack(x.doc.data())); if (t !== same(c, k)) D.put(c + '/' + k, t) } }); done(c, s) }, bad)),
     F.onSnapshot(col('log'), s => { s.docChanges().forEach(x => { for (const [id, t] of Object.entries(x.doc.data()?.m || {})) { where[id] = x.doc.id; if (t !== (same('log', id) || '')) D.put('log/' + id, t || null) } }); D.redraw() }, bad),
     F.onSnapshot(col('info'), s => { s.docs.forEach(d => { for (const [k, v] of Object.entries(d.data())) D.put('info/' + k, v == null ? null : JSON.stringify(v)) }); D.redraw() }, bad)];
 }
