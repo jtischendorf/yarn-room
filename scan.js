@@ -5,11 +5,13 @@ const HINT = {in: 'Scan the location’s label, then the yarn going in it.', use
 let cam = null, timer = 0, tick = 0, last = '', lastT = 0, seen = '', undo = null, redo = null, paused = false;
 const native = 'BarcodeDetector' in window ? BarcodeDetector.getSupportedFormats().then(f => new BarcodeDetector({formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'].filter(x => f.includes(x))})).catch(() => null) : Promise.resolve(null);
 const readers = [];
-async function decode(c, hard = true) {
-  const d = await native; if (d) try { const r = await d.detect(c); if (r[0]) return r[0].rawValue } catch {}
+// With aim on, only a barcode under the line in the middle counts, not its neighbors.
+async function decode(c, hard = true, aim = false) {
+  const mid = (x, y) => Math.abs(x / c.width - .5) < .27 && Math.abs(y / c.height - .5) < .3;
+  const d = await native; if (d) try { const r = (await d.detect(c)).filter(({boundingBox: b}) => !aim || b.y < c.height / 2 && b.y + b.height > c.height / 2 && mid(b.x + b.width / 2, c.height / 2)); if (r[0]) return r[0].rawValue } catch {}
   // The quick read takes a fraction of the time. The thorough one copes better with a tilted or worn label, so it gets a turn now and then.
   const k = hard ? 1 : 0; if (!readers[k]) { const B = ZX.BarcodeFormat, h = new Map([[ZX.DecodeHintType.POSSIBLE_FORMATS, [B.EAN_13, B.UPC_A, B.EAN_8, B.UPC_E, B.CODE_128]]]); if (hard) h.set(ZX.DecodeHintType.TRY_HARDER, true); readers[k] = new ZX.MultiFormatReader; readers[k].setHints(h) } const reader = readers[k];
-  try { return reader.decodeWithState(new ZX.BinaryBitmap(new ZX.HybridBinarizer(new ZX.HTMLCanvasElementLuminanceSource(c)))).getText() } catch { return '' } finally { reader.reset() }
+  try { const r = reader.decodeWithState(new ZX.BinaryBitmap(new ZX.HybridBinarizer(new ZX.HTMLCanvasElementLuminanceSource(c)))), p = (r.getResultPoints() || []).filter(Boolean), av = f => p.reduce((a, q) => a + f(q), 0) / p.length; return aim && p.length && !mid(av(q => q.getX()), av(q => q.getY())) ? '' : r.getText() } catch { return '' } finally { reader.reset() }
 }
 // The same number however it was read: 12-digit barcodes become 13.
 const clean = t => { t = String(t || '').trim().toUpperCase().replace(/[\s-]/g, ''); if (/^[TM]\d{1,2}$/.test(t)) return t[0] + t.slice(1).padStart(3, '0'); return /^\d{12}$/.test(t) ? '0' + t : t };
@@ -79,11 +81,14 @@ const stop = () => { clearTimeout(timer); tick++; cam?.getTracks().forEach(t => 
 async function open(mode = ctx.mode, o = {}) {
   if (o.proj) { outs = []; ctx.from = '' } Object.assign(ctx, {mode, pend: null}, o); setup(); if (!$('scan').open) { $('scan').showModal(); if (!after) $('res').hidden = true } $('try').hidden = !DB.s.demo; if (after) { show(after); after = null }
   if (cam) return; const me = ++tick; $('camT').textContent = 'Starting the camera…';
-  try { const s = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 1280}, height: {ideal: 720}}}); if (me !== tick || !$('scan').open) return s.getTracks().forEach(t => t.stop()); cam = s; $('vid').srcObject = s; $('vid').hidden = false; $('cam').classList.remove('off'); $('camT').textContent = ''; await $('vid').play() }
+  try { const s = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 1920}, height: {ideal: 1080}}}); if (me !== tick || !$('scan').open) return s.getTracks().forEach(t => t.stop()); cam = s; $('vid').srcObject = s; $('vid').hidden = false; $('cam').classList.remove('off'); $('camT').textContent = ''; await $('vid').play(); say('Put the line across one barcode') }
   catch (e) { console.error(e); if (me === tick) $('camT').textContent = 'The camera isn’t available here. Use a photo of the barcode, or type the number.'; return }
   const c = document.createElement('canvas'), x = c.getContext('2d', {willReadFrequently: true}), v = $('vid');
   // Two matching reads in a row count as a scan. The same barcode has to leave the frame before it counts again.
-  let turn = 0; const loop = async () => { if (me !== tick) return; if (v.videoWidth) { const w = v.videoWidth * .9, h = v.videoHeight * .6; c.width = Math.min(960, w); c.height = c.width * h / w; x.drawImage(v, (v.videoWidth - w) / 2, (v.videoHeight - h) / 2, w, h, 0, 0, c.width, c.height); const t = await decode(c, ++turn % 7 === 0), n = Date.now(); if (me !== tick) return; if (t) { if (t === last && n - lastT < 1500) lastT = n; else if (t === seen) { last = t; lastT = n; seen = ''; code(t) } else seen = t } } if (me === tick) timer = setTimeout(loop, 40) }; loop();
+  // Reads only what's inside the frame on the screen. The camera sees far more than it shows, above and below. A barcode has to stay under the
+  // line for a moment, and there's a short rest after each one, so sweeping past others on the way to the next skein doesn't count them.
+  let turn = 0, seenT = 0, sawT = 0, okT = 0; const loop = async () => { if (me !== tick) return; if (v.videoWidth) { const W = $('cam').clientWidth, H = $('cam').clientHeight, k = Math.max(W / v.videoWidth, H / v.videoHeight), w = W * .76 / k, h = H * .52 / k; c.width = Math.min(960, w); c.height = c.width * h / w; x.drawImage(v, (v.videoWidth - w) / 2, (v.videoHeight - h) / 2, w, h, 0, 0, c.width, c.height); const t = await decode(c, ++turn % 7 === 0, true), n = Date.now(); if (me !== tick) return;
+    if (t && t === last && n - lastT < 1500) lastT = n; else if (t && n - okT > 900) { if (t !== seen || n - sawT > 1200) { seen = t; seenT = n } else if (n - seenT > 250) { last = t; lastT = okT = n; seen = ''; code(t) } sawT = n } } if (me === tick) timer = setTimeout(loop, 40) }; loop();
 }
 let after = null;
 $('scan').onclose = () => { stop(); ctx.hold = [] }; $('mode').onclick = e => { const b = e.target.closest('button'); if (b) { ctx.mode = b.dataset.m; ctx.pend = null; ctx.hold = []; $('res').hidden = true; last = ''; setup() } };
