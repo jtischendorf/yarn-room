@@ -52,8 +52,10 @@ brand: the yarn brand, such as Red Heart. yarn: the product line, such as Super 
 weight: the standard yarn weight number from 0 (lace) to 7 (jumbo). yards: per skein of this color. fiber: such as Acrylic. For these three, use the page first, then what you know for certain about this yarn line, or "" and 0.
 hex: your best match for the color as #rrggbb. image: the full web address of a picture of one skein if the page shows one, or "".`, r => { const ok = opened(r); if (!ok.length) throw Error('page not reached, 503'); return {...json(r.text()), site: new URL(ok[0]).hostname.replace('www.', '')} });
 async function find(code) {
-  if (!webs.length) return null; const n = code.replace(/^0+/, ''); let v = await look(n, `https://www.upcitemdb.com/upc/${n}`);
-  if (!v.found) try { v = await look(n, `https://go-upc.com/search?q=${n}`) } catch (e) { if (!/not reached/.test(e.message)) throw e } if (!v.found) return {found: false};
+  if (!webs.length) return null; const n = code.replace(/^0+/, ''); let v = {found: false}, shut = 0;
+  // An unlisted barcode often looks like a page that won't open, so the second site gets asked either way.
+  for (const page of [`https://www.upcitemdb.com/upc/${n}`, `https://go-upc.com/search?q=${n}`]) try { v = await look(n, page); if (v.found) break } catch (e) { if (!/not reached/.test(e.message)) throw e; shut++ }
+  if (!v.found) { if (shut > 1) throw Error('page not reached, 503'); return {found: false} }
   v.hex = String(v.hex || '').replace(/^(?=[0-9a-f]{6}$)/i, '#'); v.img = /^https:\/\/[^\s"'<>]+$/.test(v.image || '') ? v.image : ''; return v;
 }
 // The yarn's colors from its picture, for the few pictures the page isn't allowed to read by itself.
