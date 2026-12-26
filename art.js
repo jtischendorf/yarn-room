@@ -79,9 +79,9 @@ function labelPdf(list, size = 'one', start = 1) {
 const FAM = {red: '#d2323a', pink: '#f08cb4', orange: '#f0812a', yellow: '#f4c92f', green: '#3f9a4c', teal: '#1fa3a0', blue: '#3672c9', purple: '#8449b0', brown: '#8a5a35', black: '#1d1a20', gray: '#97939c', white: '#fbf7ee'};
 const WORDS = {red: 'burgundy maroon crimson scarlet wine ruby cherry', pink: 'rose blush magenta fuchsia coral', orange: 'rust peach pumpkin tangerine', yellow: 'gold mustard lemon', green: 'olive sage mint lime emerald forest', teal: 'turquoise aqua cyan', blue: 'navy denim royal sky', purple: 'violet lavender lilac plum', brown: 'tan beige taupe camel chocolate', black: '', gray: 'grey silver charcoal', white: 'cream ivory ecru'}, WORD = Object.fromEntries(Object.entries(WORDS).flatMap(([f, w]) => [f, ...w.split(' ').filter(Boolean)].map(x => [x, f])));
 const family = (r, g, b) => { const m = Math.max(r, g, b), n = Math.min(r, g, b), c = (m - n) / 255, l = (m + n) / 510, h = m === n ? 0 : ((m === r ? (g - b) / (m - n) + 6 : m === g ? (b - r) / (m - n) + 2 : (r - g) / (m - n) + 4) * 60) % 360;
-  if (l < .12 || (l < .2 && c < .1)) return 'black'; if ((l > .86 && c < .12) || (l > .8 && c < .06)) return 'white'; if (c < .055) return 'gray'; if (h >= 20 && h < 70 && l > .8 && c < .22) return 'white';
-  if (h < 13 || h >= 345) return l > .66 ? 'pink' : 'red'; if (h < 42) return l < .36 || c < .4 ? 'brown' : 'orange'; if (h < 66) return h > 50 && l < .4 ? 'green' : c < .33 ? 'brown' : l < .3 ? 'green' : 'yellow'; if (h < 174) return 'green'; if (h < 196) return 'teal'; if (h < 250) return 'blue'; if (h < 302) return 'purple'; return l < .3 ? 'purple' : 'pink' };
-const chan = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)), hues = y => y.hues || [...new Set((y.colors || []).map(c => family(...chan(c))))];
+  if (m < 34 || (l < .2 && (m - n) / m < .42)) return 'black'; if ((l > .86 && c < .12) || (l > .8 && c < .06)) return 'white'; if (c < .055) return 'gray'; if (h >= 20 && h < 70 && l > .8 && c < .22) return 'white';
+  if (h < 13 || h >= 345) return l > .66 ? 'pink' : 'red'; if (h < 42) return l < .36 || c < .4 ? 'brown' : 'orange'; if (h < 66) return h > 46 && l < .42 && (m - n) / m > .4 ? 'green' : c < .33 ? 'brown' : l < .3 ? 'green' : 'yellow'; if (h < 174) return 'green'; if (h < 196) return 'teal'; if (h < 238) return 'blue'; if (h < 302) return 'purple'; return l < .3 ? 'purple' : 'pink' };
+const chan = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)), own = y => [...new Set((y.colors || []).map(c => family(...chan(c))))], hues = y => y.mix === undefined ? own(y) : y.hues, mixed = y => y.mix === undefined ? own(y).length > 1 : y.mix;
 // Store pictures show a skein on white with the label across its middle. This drops the background and the label, and sorts what's left.
 function readColors(im) {
   const k = Math.min(1, 450 / Math.max(im.naturalWidth, im.naturalHeight)), W = Math.round(im.naturalWidth * k), H = Math.round(im.naturalHeight * k), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(im, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data, bg = new Uint8Array(W * H), q = [];
@@ -90,9 +90,15 @@ function readColors(im) {
   let x0 = W, x1 = 0, y0 = H, y1 = 0; for (let p = 0; p < W * H; p++) if (!bg[p]) { const x = p % W, y = p / W | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) } if (x1 <= x0) return null;
   const w = x1 - x0 + 1, h = y1 - y0 + 1, F = {}; let N = 0;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const p = y * W + x, u = (x - x0) / w, v = (y - y0) / h, t = w >= h * .95 ? u : v; if (bg[p] || (t > .3 && t < .7) || v > .9 || v < .06) continue; const i = p * 4, m = Math.max(d[i], d[i + 1], d[i + 2]), a = (m - Math.min(d[i], d[i + 1], d[i + 2])) / 255, o = F[family(d[i], d[i + 1], d[i + 2])] ||= [0, 0, 0, 0, 0], z = (a + .05) * m * m; o[0] += d[i] * z; o[1] += d[i + 1] * z; o[2] += d[i + 2] * z; o[3] += z; o[4] += .3 + a; N += .3 + a }
-  // Shadows look gray, brown or black, so those have to cover more before they count.
-  const all = Object.entries(F).map(([f, o]) => [f, o[4] / N, '#' + o.slice(0, 3).map(z => Math.round(z / o[3]).toString(16).padStart(2, '0')).join('')]).sort((a, b) => b[1] - a[1]), at = Object.fromEntries(all), min = {white: .05, brown: .12, gray: .2, black: .15, red: .07}, l = all.filter(([f, n], i) => !i || (n >= (min[f] || .05) && !(f === 'pink' && (at.red || 0) > n * 5)));
-  return {hues: l.map(x => x[0]), colors: l.slice(0, 3).map(x => x[2])};
+  const all = Object.entries(F).map(([f, o]) => [f, o[4] / N, '#' + o.slice(0, 3).map(z => Math.round(z / o[3]).toString(16).padStart(2, '0')).join('')]).sort((a, b) => b[1] - a[1]); return sortColors(all);
 }
-window.ART = {FAM, WORD, hues, readColors, esc, cols, hue, skein, knit, piece, barcode, bars, labelPdf, kinds: Object.keys(KIND), mix, hsl};
+// Decides whether a skein is one color or mixed. all: [color, share, shade], biggest first. The shaded and sunny sides of one color often
+// land next door (red and pink, blue and purple), and shadows look gray, brown or black, so those don't make a yarn mixed unless they're big.
+const NEXT = {red: 'pink brown orange', pink: 'red purple white', orange: 'brown red yellow', yellow: 'brown orange green white', green: 'teal yellow brown', teal: 'green blue', blue: 'purple teal', purple: 'blue pink', brown: 'orange yellow gray white black', black: 'gray blue purple brown', gray: 'black white blue brown purple', white: 'gray brown yellow'};
+function sortColors(all) {
+  const [f, n] = all[0], big = {gray: .22, black: .2, brown: .14, white: .055}, l = all.filter(([g, k], i) => !i || (k >= (NEXT[f].includes(g) ? Math.max(.2, n * .3) : big[g] || Math.max(.07, n * .1)))), mix = l.length > 1 || n < .4;
+  // Only colors that stand out. A yarn with a bit of everything is just mixed.
+  const main = l.filter(([, k]) => k >= n * .15 || k >= .1).slice(0, 3); return {mix, hues: !mix ? [f] : l.length > 4 || n < .3 ? [] : main.map(x => x[0]), colors: (mix ? l : [all[0]]).slice(0, 3).map(x => x[2])};
+}
+window.ART = {FAM, WORD, hues, mixed, readColors, esc, cols, hue, skein, knit, piece, barcode, bars, labelPdf, kinds: Object.keys(KIND), mix, hsl};
 }
