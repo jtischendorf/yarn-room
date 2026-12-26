@@ -19,6 +19,8 @@ const DB = window.DB = {
   // Who is using this phone, whose yarn room is open, and everyone who has worked in it. me is blank in the preview.
   me: '', room: '', COUNTS, by: x => x.by || DB.room, crew: () => [...new Set([DB.room, ...Object.keys(S.names || {})])].filter(DB.nameOf), nameOf: u => u && (S.names?.[u] || (u === DB.room ? S.who : '')) || '', shared: () => DB.crew().length > 1,
   get s() { return S }, on: f => heard = f, onWarn: f => warn = f, id, sum,
+  // The list holds everything that goes in totes. Hooks, scissors and the like are marked thing, and stay out of the yarn's numbers.
+  get yarns() { return S.yarn.filter(y => !y.thing) }, get things() { return S.yarn.filter(y => y.thing) },
   yarn: i => S.yarn.find(y => y.id === i), made: i => S.made.find(m => m.id === i), tote: i => S.totes.find(t => t.id === i),
   total: y => sum(y.stock), out: y => sum(y.wip), parts: y => sum(y.parts), partsOut: y => sum(y.partOut), has: y => sum(y.stock) + sum(y.parts), busy: y => sum(y.wip) + sum(y.partOut), bump(o, k, n) { const v = Math.max(0, (o[k] || 0) + n); if (v) o[k] = v; else delete o[k] }, left: m => m.done ? Math.max(0, m.qty - m.out.reduce((a, o) => a + o.n, 0)) : 0,
   byCode: c => S.yarn.filter(y => y.codes.includes(c)),
