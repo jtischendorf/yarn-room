@@ -1,14 +1,14 @@
 // Accounts and cloud saving for the live site. With config.js left blank, none of this runs.
 {
 const cfg = window.YARN_CONFIG || {}, live = !!(cfg.firebase?.apiKey && cfg.firebase?.projectId), F = window.FB, $ = i => document.getElementById(i);
-let auth, fs, model, webs = [], uid = null, stops = [];
+let auth, fs, model, eyes = [], webs = [], uid = null, stops = [];
 const wait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
 if (live) {
   const app = F.initializeApp(cfg.firebase);
   if (cfg.coverKey) try {
     F.initializeAppCheck(app, {provider: new F.ReCaptchaEnterpriseProvider(cfg.coverKey), isTokenAutoRefreshEnabled: true});
     const ai = F.getAI(app, {backend: new F.GoogleAIBackend()});
-    model = F.getGenerativeModel(ai, {model: cfg.model, generationConfig: {responseMimeType: 'application/json'}}); webs = [cfg.model, cfg.model2].filter(Boolean).map(m => F.getGenerativeModel(ai, {model: m, tools: [{urlContext: {}}], generationConfig: {temperature: 0}}, {timeout: 2e4}));
+    model = F.getGenerativeModel(ai, {model: cfg.model, generationConfig: {responseMimeType: 'application/json'}}); eyes = [cfg.model, cfg.model2].filter(Boolean).map(m => F.getGenerativeModel(ai, {model: m, generationConfig: {responseMimeType: 'application/json'}}, {timeout: 25e3})); webs = [cfg.model, cfg.model2].filter(Boolean).map(m => F.getGenerativeModel(ai, {model: m, tools: [{urlContext: {}}], generationConfig: {temperature: 0}}, {timeout: 2e4}));
   } catch (e) { console.error(e) }
   auth = F.initializeAuth(app, {persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence]});
   // Keeps a copy on the device: the stash opens with no signal and sends changes later.
@@ -60,7 +60,7 @@ async function find(code) {
 const tint = img => race(`Look at the picture at ${img}
 It shows yarn. Reply with JSON only: {"seen":boolean,"colors":[string]}. seen: true only if you could open and see the picture. colors: the 1 to 3 main colors of the yarn itself as #rrggbb, most common first, ignoring the label and background. Use one color for solid yarn.`, r => { const c = json(r.text()); return c.seen && opened(r).length ? (c.colors || []).slice(0, 3) : [] });
 window.CLOUD = {live, start: () => auth.authStateReady().then(() => auth.currentUser ? enter(auth.currentUser) : screen('create')).catch(e => { console.error(e); screen('signin'); err(plain(e)) }), account: () => openAccount()};
-if (live) window.READ = {can: async () => !!model, find, tint, photo: async (p, b) => json((await model.generateContent([p, {inlineData: {mimeType: 'image/jpeg', data: await b64(b)}}])).response.text())};
+if (live) window.READ = {can: async () => !!model, find, tint, photo: async (p, b) => { const data = await b64(b); return Promise.any(eyes.map(async m => json((await m.generateContent([p, {inlineData: {mimeType: 'image/jpeg', data}}])).response.text()))) }};
 
 // ---- sign in
 let mode = 'create', working = false, anyone = false;
