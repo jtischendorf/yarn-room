@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>The yarn room</title>
-<meta name="claude:search" content="A yarn stash inventory tracker, like a small warehouse system for knitting and crochet. Scan a skein's barcode to put it into a tote, take it out for a project, or move it. Totes have their own printable barcode labels. Finished pieces record the yarn that went into them and can be stored, donated, gifted or sold. Shows a banner knitted from the stash's colors, see-through totes, yarn grouped by weight and stats by week, month and year for yarn, finished pieces and donations.">
+<meta name="claude:search" content="A yarn stash inventory tracker, like a small warehouse system for knitting and crochet. Scan a skein's barcode to put it away in any location, take it out for a project, or move it. Locations can be named anything and have their own printable barcode labels. Finished pieces record the yarn that went into them and can be stored, donated, gifted or sold. Shows a banner knitted from the stash's colors, see-through bins, yarn grouped by weight and stats by week, month and year for yarn, finished pieces and donations.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Yarn room"><meta name="theme-color" content="#2a1533"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="app.css">
@@ -17,10 +17,10 @@
  <p id="s-err" role="alert" hidden></p><p id="s-ok" role="status" hidden></p><button class="go" id="s-go"></button></form>
  <div class="sw2"><button class="txt" id="s-swap"></button><button class="txt" id="s-forgot">Forgot password?</button></div><a href="privacy.html">Privacy</a></div></div></div>
 <div id="app" hidden><header class="hero"><canvas id="fabric" role="img" aria-label="Knitted fabric on a needle, striped in the colors of the stash"></canvas>
- <div class="tagbox"><div class="in"><div class="tag"><h1>The yarn room</h1><p id="sum">Opening the totes…</p></div></div></div>
+ <div class="tagbox"><div class="in"><div class="tag"><h1>The yarn room</h1><p id="sum">Opening the yarn room…</p></div></div></div>
  <button id="menu" aria-label="Menu: backup and settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></header>
 <div class="dock"><div class="in"><nav aria-label="Main">
- <button data-go="totes" id="n-totes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 5h19v4h-19zM4 9l1.500 11h13L20 9M9.500 13h5"/></svg>Totes</button>
+ <button data-go="totes" id="n-totes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 5h19v4h-19zM4 9l1.500 11h13L20 9M9.500 13h5"/></svg>Locations</button>
  <button data-go="yarn" id="n-yarn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8.500"/><path d="M4 6.500c6-1 11 3 13.500 10M3 12c4-1 8 2 10 7M9 3c5 2 8 5 10 9M15 18.500c3 3 5 2 7 1.500"/></svg>Yarn</button>
  <button class="scan" id="n-scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><path d="M2 7V3h4M18 3h4v4M22 17v4h-4M6 21H2v-4M7 8v8M10.500 8v8M13.500 8v8M17 8v8"/></svg>Scan</button>
  <button data-go="made" id="n-made"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M8 3c2 2.500 6 2.500 8 0l5 3 2 7-4 1v7H5v-7l-4-1 2-7z"/></svg>Made</button>

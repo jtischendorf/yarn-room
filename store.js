@@ -1,6 +1,6 @@
 // The inventory itself: what's in each tote, every movement, and every project. Nothing here draws.
 {
-const KEY = 'yarn-room-3', OLD = ['yarn-room-2', 'yarn-room-1'], now = () => Date.now(), id = p => p + now().toString(36) + Math.random().toString(36).slice(2, 6);
+const KEY = 'yarn-room-4', OLD = ['yarn-room-3', 'yarn-room-2', 'yarn-room-1'], now = () => Date.now(), id = p => p + now().toString(36) + Math.random().toString(36).slice(2, 6);
 let S = null, heard = () => {}, warn = () => {};
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch (e) { console.error(e); warn('This browser is out of room, so that change may not be kept. Save a backup from the menu.') } };
 // Every record as text, so a change can be found by comparing before and after.
@@ -28,7 +28,9 @@ const DB = window.DB = {
   used: m => { const o = {}, add = (y, n, p) => { const x = o[y] ||= {n: 0, part: 0}; x.n += n; x.part += p }; for (const l of S.log) if (l.k === 'use' && l.p === m.id) add(l.y, l.n, l.part || 0); for (const y of S.yarn) if (y.wip[m.id] || y.partOut[m.id]) add(y.id, y.wip[m.id] || 0, y.partOut[m.id] || 0); return Object.entries(o).map(([y, x]) => ({y: DB.yarn(y), ...x})).filter(x => x.y) },
   went: y => { const o = {}, add = (p, n, k) => { const x = o[p] ||= {n: 0, part: 0}; x.n += n; x.part += k }; for (const l of S.log) if (l.k === 'use' && l.y === y.id) add(l.p || '', l.n, l.part || 0); for (const p in y.wip) if (p) add(p, y.wip[p], 0); for (const p in y.partOut) if (p) add(p, 0, y.partOut[p]); return Object.entries(o).map(([p, x]) => ({m: DB.made(p), ...x})) },
   inTote: t => ({yarn: S.yarn.filter(y => y.stock[t] || y.parts[t]).map(y => ({y, n: y.stock[t] || 0, part: y.parts[t] || 0})), made: S.made.filter(m => m.done && m.tote === t && DB.left(m) > 0)}),
-  newTote: (name, place, color) => { const code = next(S.totes, 'T'), t = {id: id('t'), code, name: name || code, place, color}; S.totes.push(t); return t },
+  // A location can be called anything. Its code is only what the barcode says, and never changes, so labels survive a new name.
+  newTote: (name, place, color) => { const code = next(S.totes, 'T'), t = {id: id('t'), code, name: name || 'Location ' + +code.slice(1), place, color}; S.totes.push(t); return t },
+  get places() { return S.totes.slice().sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true, sensitivity: 'base'})) },
   newMade: d => { const m = {id: id('m'), code: next(S.made, 'M'), name: '', kind: 'Other', qty: 1, done: '', tote: '', out: [], note: '', pic: '', started: now(), ...d}; S.made.push(m); return m },
   // Taking a skein out: it leaves the tote and counts as being used until its project is finished.
   pull(y, tote, n, p) { DB.stock(y, tote, -n); DB.bump(y.wip, p || '', n); DB.log('pull', {y: y.id, n, tote, p: p || ''}) },
@@ -46,7 +48,7 @@ const DB = window.DB = {
 };
 // Made-up brands and barcodes, only there to show how it works.
 function sample() {
-  const day = 864e5, T = now(), totes = [['Craft room', '#1c7c7d'], ['Craft room', '#ee4b36'], ['Hall closet', '#e58fb0'], ['Under the bed', '#e9a400'], ['Spare room', '#6b3fa0']].map(([place, color], i) => ({id: 't' + i, code: 'T00' + (i + 1), name: 'T00' + (i + 1), place, color})), home = i => 't' + (i * 7 + (i >> 2)) % 4;
+  const day = 864e5, T = now(), totes = [['Craft room, top shelf', '#1c7c7d'], ['Big red bin', '#ee4b36'], ['Hall closet', '#e58fb0'], ['Under the bed', '#e9a400'], ['Finished things', '#6b3fa0']].map(([name, color], i) => ({id: 't' + i, code: 'T00' + (i + 1), name, place: '', color})), home = i => 't' + (i * 7 + (i >> 2)) % 4;
   const Y = [['Dairyland Wool Co.', 'Barnyard', 'Cranberry bog', '#a3182f', 0, 6, 4, 220], ['Dairyland Wool Co.', 'Barnyard', 'Silo blue', '#2f5f9e', 0, 5, 4, 220], ['Dairyland Wool Co.', 'Barnyard', 'Hayfield', '#d9a52b', 0, 3, 4, 220], ['Dairyland Wool Co.', 'Barnyard', 'Fresh cream', '#f3ead6', 0, 8, 4, 220], ['Dairyland Wool Co.', 'Barnyard', 'Spruce line', '#1e5b45', 0, 4, 4, 220], ['Dairyland Wool Co.', 'Barnyard', 'Woodsmoke', '#6d6a73', 0, 2, 4, 220],
     ['Loop and Lark', 'Pop', 'Tangerine', '#f47b20', 1, 4, 3, 180], ['Loop and Lark', 'Pop', 'Hot pink', '#e62e84', 1, 5, 3, 180], ['Loop and Lark', 'Pop', 'Lagoon', '#12a5a5', 1, 6, 3, 180], ['Loop and Lark', 'Pop', 'Lemon peel', '#fbd52e', 1, 3, 3, 180], ['Loop and Lark', 'Pop', 'Grape soda', '#7a3fa8', 1, 4, 3, 180], ['Loop and Lark', 'Pop', 'Popsicle', '#ef4c5c,#ffd34a,#3fb7d6', 1, 3, 3, 160],
     ['Little Lamb', 'Feather', 'Blush', '#f3bcc8', 2, 6, 2, 300], ['Little Lamb', 'Feather', 'Robin egg', '#a4dbe0', 2, 4, 2, 300], ['Little Lamb', 'Feather', 'Mint', '#b7e3c5', 2, 3, 2, 300], ['Little Lamb', 'Feather', 'Milk', '#fbf8f1', 2, 5, 2, 300], ['Little Lamb', 'Feather', 'Lavender mist', '#c9b7e4', 2, 2, 2, 300],

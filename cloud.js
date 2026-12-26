@@ -16,7 +16,7 @@ if (live) {
   if (cfg.test) { F.connectAuthEmulator(auth, cfg.test.auth, {disableWarnings: true}); F.connectFirestoreEmulator(fs, '127.0.0.1', cfg.test.fs) }
 }
 
-// ---- saving. Each skein color, project and tote is one record. The history is kept in one record per month.
+// ---- saving. Each skein color, project and location is one record. The history is kept in one record per month.
 const col = c => F.collection(fs, 'users', uid, c), rec = (c, k) => F.doc(fs, 'users', uid, c, k), member = () => F.doc(fs, 'members', uid), LISTS = ['yarn', 'made', 'totes'];
 const bad = e => { console.error(e); window.UI.toast(e.code === 'resource-exhausted' ? 'Today’s free limit is used up. Changes are kept here and will sync tomorrow.' : 'That change couldn’t be saved. Please try it again.') };
 const month = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') }, where = {};
