@@ -20,7 +20,8 @@ const DB = window.DB = {
   byCode: c => S.yarn.filter(y => y.codes.includes(c)),
   // Every change goes through here, so any of them can be undone.
   change(f) { const a = snap(); f(S); const b = snap(), d = []; for (const [k, t] of b) if (a.get(k) !== t) d.push([k, a.get(k) ?? null, t]); for (const [k, t] of a) if (!b.has(k)) d.push([k, t, null]); send(d.map(x => [x[0], x[2]])); heard();
-    return () => { for (const [k, t] of d) put(k, t); send(d.map(x => [x[0], x[1]])); heard() } },
+    // Undo puts back only the parts of a record that this change touched, so anything filled in since then stays.
+    return () => { const now = snap(), out = []; for (const [k, was, is] of d) { let t = was; const cur = now.get(k); if (was && is && cur && was[0] === '{') { const w = JSON.parse(was), i = JSON.parse(is), c = JSON.parse(cur); for (const p of new Set([...Object.keys(w), ...Object.keys(i)])) if (JSON.stringify(w[p]) !== JSON.stringify(i[p])) { if (p in w) c[p] = w[p]; else delete c[p] } t = JSON.stringify(c) } put(k, t); out.push([k, t]) } send(out); heard() } },
   push: null, live: false, ready: true, put, empty() { S = {v: 2, yarn: [], made: [], log: [], totes: []} }, upgrade: () => upgrade(S), redraw: () => heard('later'),
   log(k, d) { S.log.push({id: id('l'), t: now(), k, ...d}) },
   stock(y, tote, n) { const v = Math.max(0, (y.stock[tote] || 0) + n); if (v) y.stock[tote] = v; else delete y.stock[tote] },
@@ -60,10 +61,14 @@ function sample() {
   return {yarn, made, log, totes, demo: true};
 }
 // ---- Claude reads labels and looks barcodes up in the preview. The live site plugs its own reader in here.
+const ASK = code => { const u = code.replace(/^0(?=\d{12}$)/, ''); return `Use Google Search to find the yarn sold with barcode ${u} (UPC). Search for "${u}" and for "UPC ${u} yarn". Pages such as upcitemdb.com, walmart.com, amazon.com, ebay.com and joann.com often show it.
+Then, if you know which yarn and color it is, search for that product's yarn weight, yards per skein and fiber.
+Only say found if a page shows this exact number together with a yarn. Reply with JSON only: {"found":boolean,"brand":string,"yarn":string,"color":string,"number":string,"weight":string,"yards":number,"fiber":string,"hex":string,"site":string}.
+brand: such as Red Heart. yarn: the product line, such as Super Saver, without the brand. color: the maker's color name only, such as Honeydew, never a plain description like "Green" if a color name is shown. number: the maker's color number, or "". weight: the standard yarn weight number from 0 (lace) to 7 (jumbo), or "". yards: per skein, or 0. hex: your best match for that color as #rrggbb. site: the domain of the page that shows the number. If no page shows this number with a yarn, reply {"found":false}. Never guess the brand, yarn or color.` };
 const ai = window.claude?.use ? window.claude.use('sample').catch(() => null) : Promise.resolve(null);
 if (!window.CLOUD?.live) window.READ = {
   can: async () => !!await ai,
-  web: async p => { const s = await ai; if (!s || !(await s.limits()).webSearch) return null; return s.json(p, {webSearch: true, modelTier: 'default'}) },
+find: async code => { const s = await ai; if (!s || !(await s.limits()).webSearch) return null; return s.json(ASK(code), {webSearch: true, modelTier: 'default'}) },
   photo: async (p, blob) => (await ai).json(p, {images: [blob], modelTier: 'default'})
 };
 }

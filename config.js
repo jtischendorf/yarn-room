@@ -6,6 +6,6 @@ window.YARN_CONFIG = {
     projectId: "yarn-room",
     appId: "1:918143567446:web:6954d79a8e2582aaf31df7"
   },
-  coverKey: "",                      // the site key from App Check, which turns on label reading and barcode lookup
-  model: "gemini-3.5-flash-lite"     // the Google model that reads labels
+  coverKey: "6LdKMlEuAAAAAL4PhK7OzAon66-ymigdTMzX_JZF",                      // the site key from App Check, which turns on label reading and barcode lookup
+  model: "gemini-3.5-flash-lite"     // the Google model that reads labels and barcode pages
 };
