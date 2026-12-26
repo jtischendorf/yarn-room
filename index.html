@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>The yarn room</title>
-<meta name="claude:search" content="A yarn stash inventory tracker, like a small warehouse system for knitting and crochet. Scan a skein's barcode to put it away in any location, take it out for a project, or move it. Locations can be named anything and have their own printable barcode labels. Finished pieces record the yarn that went into them and can be stored, donated, gifted or sold. Shows a banner knitted from the stash's colors, see-through bins, yarn grouped by weight and stats by week, month and year for yarn, finished pieces and donations.">
+<meta name="claude:search" content="A yarn stash inventory tracker, like a small warehouse system for knitting and crochet. Scan a skein's barcode to put it away in any location, take it out for a project, or move it. Locations can be named anything and have their own printable barcode labels. Finished pieces record the yarn that went into them and can be stored, donated, gifted or sold. Shows a banner knitted from the stash's colors, a compact list of locations, yarn grouped by weight and stats by week, month and year for yarn, finished pieces and donations.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Yarn room"><meta name="theme-color" content="#2a1533"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="app.css">
@@ -31,13 +31,13 @@
 <dialog id="scan" aria-labelledby="scT"><button class="x" data-act="noscan" aria-label="Close scanner">×</button><div class="sc"><h2 id="scT">Scan</h2>
  <div class="seg" id="mode" role="group" aria-label="What are you doing?"><button data-m="in">Put away</button><button data-m="use">Use</button><button data-m="move">Move</button><button data-m="look">Look up</button></div>
  <div class="ctx" id="ctx"></div>
- <div id="cam" class="off"><video id="vid" playsinline muted hidden></video><p id="camT"></p></div>
+ <div id="cam" class="off"><p id="camS" role="status"></p><video id="vid" playsinline muted hidden></video><p id="camT"></p></div>
  <div id="res" role="status" hidden></div>
- <div id="bat" hidden><h3 id="batH" role="status"></h3><ul id="batL"></ul><button class="go" id="batD">Done with this batch</button></div>
+ <div id="bat" hidden><h3 id="batH" role="status"></h3><ul id="batL"></ul><button class="go" id="batD">Done</button></div>
  <form id="typ"><input id="typI" aria-label="Type a barcode number or a color name" placeholder="Or type a number or color" autocomplete="off" autocapitalize="none" required><button class="go">Enter</button></form>
  <div class="lo"><button class="sec" id="ph">Use a photo</button><button class="sec" id="nobar">No barcode on it</button><button class="sec" id="try" hidden>Try a sample skein</button></div></div>
  <input type="file" id="phF" accept="image/*" capture="environment" hidden></dialog>
-<dialog id="acct" aria-labelledby="acT"><button class="x" id="acX" aria-label="Close">×</button><div class="bd"><h2 id="acT">Account</h2><p>Signed in as <b id="p-mail"></b></p><p id="p-msg" role="status"></p>
+<dialog id="acct" aria-labelledby="acT"><button class="x" id="acX" aria-label="Close">×</button><div class="bd"><h2 id="acT">Account</h2><p>Signed in as <b id="p-mail"></b></p><label class="f">First name (optional)<input id="p-who" maxlength="30" autocomplete="given-name" placeholder="Shows on your stats"></label><p id="p-msg" role="status"></p>
  <section id="own" aria-labelledby="owT" hidden><h3 id="owT">Owner tools</h3><p class="dim">Only you can see this.</p><label class="tog"><span>Anyone can join without a code<small id="o-s"></small></span><input type="checkbox" role="switch" id="o-open" aria-describedby="o-s" disabled></label>
  <form id="o-c" class="or"><label class="f">Invite code<input id="o-code" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" required></label><button class="go">Save</button></form><button class="txt" id="o-inv">Copy an invite to send</button><p id="o-t" role="status"></p><h4 id="o-n">People</h4><ul id="o-l"></ul></section>
  <details><summary>Change password</summary><form id="p-p"><label class="f">Current password<input id="p-old" type="password" autocomplete="current-password" required></label><label class="f">New password<input id="p-new" type="password" minlength="6" autocomplete="new-password" required></label><div class="acts"><button class="sec">Change password</button></div></form></details>

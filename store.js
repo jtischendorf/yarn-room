@@ -4,7 +4,7 @@ const KEY = 'yarn-room-4', OLD = ['yarn-room-3', 'yarn-room-2', 'yarn-room-1'], 
 let S = null, heard = () => {}, warn = () => {};
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch (e) { console.error(e); warn('This browser is out of room, so that change may not be kept. Save a backup from the menu.') } };
 // Every record as text, so a change can be found by comparing before and after.
-const LISTS = ['yarn', 'made', 'totes', 'log'], snap = () => { const m = new Map; for (const c of LISTS) for (const x of S[c]) m.set(c + '/' + x.id, JSON.stringify(x)); for (const k of ['size', 'demo']) if (S[k] !== undefined) m.set('info/' + k, JSON.stringify(S[k])); return m };
+const LISTS = ['yarn', 'made', 'totes', 'log'], snap = () => { const m = new Map; for (const c of LISTS) for (const x of S[c]) m.set(c + '/' + x.id, JSON.stringify(x)); for (const k of ['size', 'demo', 'who']) if (S[k] !== undefined) m.set('info/' + k, JSON.stringify(S[k])); return m };
 // Puts one record in place. The object itself stays the same, so open forms keep pointing at the right thing.
 const put = (key, text) => { const i = key.indexOf('/'), c = key.slice(0, i), k = key.slice(i + 1); if (c === 'info') { if (text == null) delete S[k]; else S[k] = JSON.parse(text); return }
   const l = S[c], at = l.findIndex(x => x.id === k); if (text == null) { if (at >= 0) l.splice(at, 1); return } const d = JSON.parse(text); if (at < 0) return void l.push(d); const o = l[at]; for (const p in o) if (!(p in d)) delete o[p]; Object.assign(o, d) };
@@ -41,8 +41,8 @@ const DB = window.DB = {
   wip: p => S.yarn.filter(y => y.wip[p] || y.partOut[p]).map(y => ({y, n: y.wip[p] || 0, part: y.partOut[p] || 0})),
   gone: () => S.made.flatMap(m => m.out.map(o => ({...o, m}))),
   backup: () => JSON.stringify({app: 'yarn-room', ...S}),
-  restore(t) { const d = JSON.parse(t); if (d.app !== 'yarn-room' || !['yarn', 'made', 'log', 'totes'].every(k => Array.isArray(d[k]))) throw Error('not a backup'); return DB.change(() => { S = upgrade({v: d.v, yarn: d.yarn, made: d.made, log: d.log, totes: d.totes, size: d.size}) }) },
-  clear() { return DB.change(() => { S = {v: 2, yarn: [], made: [], log: [], totes: []}; DB.newTote('', '', '#1c7c7d') }) },
+  restore(t) { const d = JSON.parse(t); if (d.app !== 'yarn-room' || !['yarn', 'made', 'log', 'totes'].every(k => Array.isArray(d[k]))) throw Error('not a backup'); return DB.change(() => { S = upgrade({v: d.v, yarn: d.yarn, made: d.made, log: d.log, totes: d.totes, size: d.size, who: d.who || S.who}) }) },
+  clear() { return DB.change(() => { S = {v: 2, yarn: [], made: [], log: [], totes: [], ...(S.who && {who: S.who})}; DB.newTote('', '', '#1c7c7d') }) },
   start() { const get = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }; S = get(KEY);
     if (!S?.yarn) { S = OLD.map(get).find(d => d?.yarn && !(d.demo && [...d.yarn, ...d.made].every(x => /^[ym]\d+$/.test(x.id)))) || sample() } upgrade(S); heard() }
 };
