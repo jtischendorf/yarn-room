@@ -1,0 +1,33 @@
+# Puts every change on yarn-room.web.app.
+name: Update yarn-room.web.app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      KEY: ${{ secrets.FIREBASE_DEPLOY_KEY }}
+    steps:
+      - if: env.KEY == ''
+        run: echo "Not set up yet. Add FIREBASE_DEPLOY_KEY under Settings > Secrets and variables > Actions."
+      - if: env.KEY != ''
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Only the app's own files go on the site.
+      - if: env.KEY != ''
+        run: |
+          mkdir -p "$RUNNER_TEMP/site/public"
+          cp *.html *.js *.css *.webmanifest *.png *.woff2 "$RUNNER_TEMP/site/public/"
+          cd "$RUNNER_TEMP/site"
+          echo '{"hosting": {"public": "public", "headers": [{"source": "**", "headers": [{"key": "Cache-Control", "value": "no-cache"}, {"key": "X-Content-Type-Options", "value": "nosniff"}]}]}}' > firebase.json
+          printf '%s' "$KEY" > ../key.json
+          trap 'rm -f ../key.json' EXIT
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/key.json" npx --yes firebase-tools@16.0.1 deploy --only hosting --project yarn-room --non-interactive
