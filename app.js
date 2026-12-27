@@ -233,7 +233,7 @@ function nextNames(raw, n) {
 }
 
 const UI = window.UI = {
-  toast, draw, sheet, photo, words, finds, H, field, opt, pn, projs, toteOpts, toteName, tally, yName, yLine, pc, pl, shut, back: null, HOW,
+  toast, draw, sheet, photo, words, finds, H, field, opt, missing: y => gaps(y), andList: l => andList(l), pn, projs, toteOpts, toteName, tally, yName, yLine, pc, pl, shut, back: null, HOW,
   yarn(i) {
     const y = DB.yarn(i); if (!y) return leave(); const n = DB.total(y), w = DB.went(y), re = () => UI.yarn(i);
     sheet(`<div class="top" style="--x:${cols(y)[0]}">${photo(y, 'Photo of ' + yName(y))}</div><div class="bd">${H(yName(y))}<p>${esc(yLine(y))}</p>
@@ -401,7 +401,7 @@ async function readLabel(i, ims, got) {
   if (!i || !DB.yarn(i)) return; const was = DB.yarn(i), bare = !web(was.img) && !was.pic; reading.add(i); flying.add(i); delete gave[i]; delete tries['p' + i]; if (bare) DB.change(() => { DB.yarn(i).pic = portrait(ims) }); refresh(); const l = await blobs(ims); if (!DB.yarn(i)) return; DB.change(() => { const y = DB.yarn(i); y.label = y.shot = Date.now(); delete y.plain }); LABELS.put(i, sharp(ims)); SHOTS.put(i, {l, bare, sent: true}); let r = null;
   try { r = got || await askBlobs(ASKL, l) } catch (e) { console.error(e) } reading.delete(i); flying.delete(i); if (!DB.yarn(i)) { SHOTS.del(i); return refresh() }
   if (!r) { after[i] = Date.now() + 8000; setTimeout(FINDER.go, 8050); refresh(); return toast(FINDER.out() ? `Photo saved. Today’s free readings are used up, so it’ll be read after ${FINDER.back()}.` : 'Photo saved. It’ll be read in a moment.') }
-  SHOTS.del(i); took(i, r, {bare, ims}); FINDER.go();
+  SHOTS.del(i); took(i, r, {bare, ims}); SCAN.found?.(DB.yarn(i)); FINDER.go();
 }
 // Drops a name that isn't among the words copied off the label, and a color repeated as the yarn's name.
 const letters = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');

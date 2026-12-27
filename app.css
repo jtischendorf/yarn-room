@@ -163,3 +163,4 @@ html,body{overscroll-behavior-y:none}dialog{overscroll-behavior:contain}
 #yF.bare .xb,#yF.bare>.cs,#lab.one .tip2,#lab.one #labD{display:none}
 .gapb{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 18px;width:100%;margin:0 0 24px;padding:14px 18px;border-radius:16px;background:#fff1c4;color:#1c1024;text-align:left}.gapb span{font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .pks{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:16px}.pks button{border-radius:14px;overflow:hidden;aspect-ratio:1;border:2px solid var(--line)}.pks img{width:100%;height:100%;object-fit:cover;display:block}
+#bat .lk .a button:first-child{background:var(--hot);color:#fff;border-color:transparent}
