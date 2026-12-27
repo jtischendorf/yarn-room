@@ -1,0 +1,24 @@
+# Fills in yarn names while nobody has the app open.
+name: Catch up on yarn names
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: catch-up
+jobs:
+  catch-up:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --no-audit --no-fund playwright-core@1.66.1
+        working-directory: .github/helper
+      - run: node catch-up.mjs
+        working-directory: .github/helper
+        env:
+          HELPER_EMAIL: ${{ secrets.HELPER_EMAIL }}
+          HELPER_PASSWORD: ${{ secrets.HELPER_PASSWORD }}
+          APP_CHECK_TOKEN: ${{ secrets.APP_CHECK_TOKEN }}
