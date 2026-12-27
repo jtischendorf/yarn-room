@@ -28,7 +28,7 @@ export async function catchUp(page, {url, email, pass, minutes = 8, step = 3000}
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const {HELPER_EMAIL: email, HELPER_PASSWORD: pass, APP_CHECK_TOKEN: token} = process.env, url = 'https://jtischendorf.github.io/yarn-room/';
+  const {HELPER_EMAIL: email, HELPER_PASSWORD: pass, APP_CHECK_TOKEN: token} = process.env, url = 'https://yarn-room.web.app/';
   if (!email || !pass || !token) { console.log('Not set up yet: add HELPER_EMAIL, HELPER_PASSWORD and APP_CHECK_TOKEN under Settings > Secrets and variables > Actions.'); process.exit(0) }
   const browser = await chromium.launch({channel: 'chrome'});
   try {
