@@ -152,7 +152,7 @@ html,body{overscroll-behavior-y:none}dialog{overscroll-behavior:contain}
 #pull{position:fixed;top:-52px;left:50%;transform:translate(-50%,0);z-index:30;width:46px;height:46px;border-radius:50%;background:#fffdfb;box-shadow:0 5px 18px #0006;display:grid;place-items:center}#pull[hidden]{display:none}#pull i{width:24px;height:24px;border-radius:50%;border:3px solid #dccfe4;border-top-color:#8d7a99}#pull.on i,#pull.spin1 i{border-top-color:#d93a26}#pull.spin1 i{animation:sp .8s linear infinite}
 @media(max-width:700px){#sheet::before,#acct::before{content:"";position:absolute;top:8px;left:50%;translate:-50%;width:44px;height:5px;border-radius:3px;background:#fff;box-shadow:0 0 0 1px #0003,0 1px 4px #0006;z-index:3;pointer-events:none}}
 .gone{margin-top:34px}.gone summary{font-size:19px}.gone .wallg{margin-top:12px}
-#cam.desk{height:min(42dvh,360px)}#cam.desk video{transform:scale(-2,2)}
+#cam.desk,#scan.batch #cam.desk{height:min(38dvh,380px)}#cam.desk video{transform:scaleX(-1)}#cam.desk::before,#cam.desk::after{display:none}#cam.desk.ok{box-shadow:0 0 0 6px #5fe08c}#cam.desk.no{box-shadow:0 0 0 6px #ffab3d}#camM{position:absolute;z-index:1;left:-90px;top:-42px;width:180px;height:84px;border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 2px #0006;transition:transform .15s;pointer-events:none}
 #pkL [hidden]{display:none}.pkA{position:sticky;bottom:0;background:var(--card);padding:12px 0}
 
 .kn{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px}.kn p{margin:0;text-align:center;color:var(--soft);grid-column:2}.kn b{color:var(--ink);display:block}.kn button{height:44px;border-radius:12px;background:var(--bg);font-size:26px;line-height:1}.kn button:disabled{opacity:.3}
@@ -162,3 +162,4 @@ html,body{overscroll-behavior-y:none}dialog{overscroll-behavior:contain}
 #bat [data-sw]{min-height:44px;border:1.500px solid #ddd1e4;border-radius:11px;padding:0 12px;font-weight:700;background:#fff;color:#1c1024;max-width:100%;font-size:16px}
 #yF.bare .xb,#yF.bare>.cs,#lab.one .tip2,#lab.one #labD{display:none}
 .gapb{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 18px;width:100%;margin:0 0 24px;padding:14px 18px;border-radius:16px;background:#fff1c4;color:#1c1024;text-align:left}.gapb span{font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.pks{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:16px}.pks button{border-radius:14px;overflow:hidden;aspect-ratio:1;border:2px solid var(--line)}.pks img{width:100%;height:100%;object-fit:cover;display:block}

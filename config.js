@@ -1,6 +1,6 @@
 // The values Firebase shows for this project. They are meant to be public: the database rules protect everyone's stash.
 window.YARN_CONFIG = {
-  version: "1.37", released: "Dec 27, 2026",   // change both with every release; open apps compare this with their own
+  version: "1.38", released: "Dec 27, 2026",   // change both with every release; open apps compare this with their own
   firebase: {
     apiKey: "AIzaSyD_87rmg2731P1pACOtze8kyhvskh9Xtwg",
     authDomain: "yarn-room.firebaseapp.com",

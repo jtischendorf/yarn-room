@@ -31,7 +31,7 @@
 <dialog id="scan" aria-labelledby="scT"><button class="x" data-act="noscan" aria-label="Close scanner">×</button><div class="sc"><h2 id="scT">Scan</h2>
  <div class="seg" id="mode" role="group" aria-label="What are you doing?"><button data-m="in">Put away</button><button data-m="use">Use</button><button data-m="move">Move</button><button data-m="look">Have it?</button></div>
  <div class="ctx" id="ctx"></div>
- <div id="cam" class="off"><p id="camS" role="status"></p><video id="vid" playsinline muted hidden></video><p id="camT"></p></div>
+ <div id="cam" class="off"><p id="camS" role="status"></p><i id="camM" hidden></i><video id="vid" playsinline muted hidden></video><p id="camT"></p></div>
  <div id="res" role="status" hidden></div>
  <div id="bat" hidden><h3 id="batH" role="status"></h3><ul id="batL"></ul><button class="go" id="batD">Done</button></div>
  <form id="typ"><input id="typI" aria-label="Type a barcode number or a color name" placeholder="Or type a number or color" autocomplete="off" autocapitalize="none" required><button class="go">Enter</button></form>
@@ -50,5 +50,5 @@
 <input type="file" id="picF" accept="image/*" capture="environment" hidden><input type="file" id="bakF" accept=".json,application/json" hidden>
 <div id="pull" aria-hidden="true" hidden><i></i></div>
 <div id="toast" role="status" hidden><span id="toT"></span><button id="toU">Undo</button></div>
-<script src="config.js"></script><script src="firebase.js"></script><script src="art.js"></script><script src="cloud.js"></script><script src="store.js"></script><script src="barcode.js"></script><script src="app.js"></script><script src="scan.js"></script>
+<script src="config.js"></script><script src="firebase.js"></script><script src="art.js"></script><script src="cloud.js"></script><script src="store.js"></script><script src="barcode.js"></script><script src="soft.js"></script><script src="app.js"></script><script src="scan.js"></script>
 </body></html>
