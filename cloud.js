@@ -18,6 +18,8 @@ if (live) {
   if (cfg.test) { F.connectAuthEmulator(auth, cfg.test.auth, {disableWarnings: true}); F.connectFirestoreEmulator(fs, '127.0.0.1', cfg.test.fs) }
 }
 
+if (live) $('moved').hidden = !location.hostname.endsWith('github.io');
+
 // ---- saving. Each skein color, project and location is one record. The history is kept in one record per month.
 // room is whose yarn room is open: your own, or one you were invited to.
 const col = (c, r = room) => F.collection(fs, 'users', r, c), rec = (c, k) => F.doc(fs, 'users', room, c, k), guest = (r, u = uid) => F.doc(fs, 'users', r, 'guests', u), away = () => !!room && room !== uid, member = () => F.doc(fs, 'members', uid), LISTS = ['yarn', 'made', 'totes'];
