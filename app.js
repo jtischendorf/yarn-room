@@ -37,7 +37,7 @@ const finds = (y, k) => { const base = k.length > 3 ? k.replace(/(ish|s)$/, '') 
   return [y.brand, y.line, y.color, y.num, y.fiber, y.note, WT[y.weight], ...y.codes, ...Object.keys(y.stock).map(toteName)].join(' ').toLowerCase().includes(k) || (k.length > 2 && h.some(x => x.startsWith(k))) };
 // One color of yarn, or one kind of thing, as a card.
 const card = y => { const n = DB.total(y), ts = Object.keys({...y.stock, ...y.parts}); return `<button class="yc${n ? '' : ' zero'}" style="--x:${cols(y)[0]}" data-act="yarn" data-id="${esc(y.id)}"><div class="ct">${n}</div><div class="sw">${photo(y)}</div><div class="tx"><b>${esc(yName(y))}</b><small>${esc(yLine(y))}</small>${so === 'weight' || y.weight === '' ? '' : `<small>${wt4(y.weight)}</small>`}<small>${DB.busy(y) ? `<strong class="hotk">${DB.busy(y)} being used</strong>, ` : ''}${DB.parts(y) ? pl(DB.parts(y), 'partial') + ', ' : ''}${ts.length ? esc(ts.map(toteName).join(' · ')) : y.again ? 'None put away. Buy again' : 'None put away'}</small></div></button>` };
-const todoOf = need => need.length ? `<section class="pan todo"><h2>${need.some(y => y.find && !tried[y.id]) && !FINDER.out() ? 'Looking these up' : 'Needs a name'}</h2><p class="dim">${FINDER.out() ? `Today’s free lookups are used up. These fill in by themselves after ${FINDER.back()}, or you can type them in now.` : need.some(y => y.find && !tried[y.id]) ? 'They’re already counted. Names and colors fill in by themselves.' : 'One photo of the label fills in what’s missing.'}</p><ul class="needs">${need.map(y => { const go = FINDER.looking(y), at = Object.keys(y.stock).map(toteName).join(' · '); return `<li><span class="nt">${photo(y)}</span><span><b>${esc(y.short ? 'What color is it?' : y.codes[0] || 'No barcode')}</b>${y.short ? `<small>${esc(yLine(y))}</small>` : ''}<small class="dim">${reading.has(y.id) ? 'Reading the label' : [stockText(DB.total(y), DB.parts(y)) || 'None put away', at && esc('in ' + at)].filter(Boolean).join(' ')}</small></span>${go ? '<span class="spin"></span>' : `<div class="acts"><button class="go" data-act="readfor" data-id="${esc(y.id)}">Photograph its label</button><button class="sec" data-act="edityarn" data-id="${esc(y.id)}">Type it in</button></div>`}</li>` }).join('')}</ul></section>` : '';
+const todoOf = need => need.length ? `<section class="pan todo"><h2>${need.some(FINDER.looking) ? 'Looking these up' : 'Needs a name'}</h2><p class="dim">${FINDER.out() ? `Today’s free lookups are used up. ${need.some(FINDER.photo) ? 'Your photos are saved. ' : ''}These fill in by themselves when the app is open after ${FINDER.back()}.` : need.some(FINDER.looking) ? 'They’re already counted. Names and colors fill in by themselves.' : 'One photo of the label fills in what’s missing.'}</p><ul class="needs">${need.map(y => { const go = FINDER.looking(y), at = Object.keys(y.stock).map(toteName).join(' · '); return `<li><span class="nt">${photo(y)}</span><span><b>${esc(y.short ? 'What color is it?' : y.codes[0] || 'No barcode')}</b>${y.short ? `<small>${esc(yLine(y))}</small>` : ''}<small class="dim">${reading.has(y.id) ? 'Reading the label' : [stockText(DB.total(y), DB.parts(y)) || 'None put away', at && esc('in ' + at)].filter(Boolean).join(' ')}</small>${reading.has(y.id) || go ? '' : FINDER.photo(y) ? '<small class="dim">Photo saved, waiting to be read</small>' : y.peek ? `<small class="dim">The photo didn’t show ${y.short ? 'its color name' : 'enough of the label'}</small>` : ''}</span>${go ? '<span class="spin"></span>' : `<div class="acts">${FINDER.photo(y) ? '' : `<button class="go" data-act="readfor" data-id="${esc(y.id)}">${y.peek ? 'Photograph it again' : 'Photograph its label'}</button>`}<button class="sec" data-act="edityarn" data-id="${esc(y.id)}">Type it in</button></div>`}</li>` }).join('')}</ul></section>` : '';
 const P = {
   totes() {
     const go = S().made.filter(m => !m.done), all = DB.places.map(t => [t, DB.inTote(t.id)]), full = all.filter(([, c]) => c.yarn.length || c.made.length), none = all.filter(x => !full.includes(x)), split1 = full.length && none.length > 3;
@@ -131,16 +131,33 @@ async function paintNow(i) { const y0 = DB.yarn(i); seen.add(i); let r = null; t
   const y = DB.yarn(i); if (!y || !y.web || y.mix !== undefined || y.img !== y0.img) return; if (r) DB.change(() => { y.mix = r.mix; y.hues = r.hues; y.colors = r.colors; delete y.tint }); else if (!y.colors.length && !y.tint) { DB.change(() => { y.tint = true }); FINDER.go() } SCAN.found?.(null) }
 // A lookup or a photo said this isn't yarn.
 const isThing = r => r?.kind === 'other' && !!String(r.name || '').trim(), asThing = (y, r) => { Object.assign(y, {thing: true, unit: UNITS.includes(r.unit) ? r.unit : 'piece', color: String(r.name).trim().slice(0, 80), brand: String(r.brand || '').trim().slice(0, 80), line: '', num: '', fiber: '', weight: '', yards: 0, colors: []}); for (const k of ['need', 'short', 'hues', 'mix', 'tint', 'find']) delete y[k] };
+// Photos of labels wait on this phone until they've been read, even if the app is closed or the day's readings run out.
+const SHOTS = (() => {
+  const db = new Promise(ok => { try { const q = indexedDB.open('yarn-room-photos', 1); q.onupgradeneeded = () => q.result.createObjectStore('p'); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null) } catch { ok(null) } }), have = new Map;
+  const run = async (mode, f) => { const d = await db; return d && new Promise(ok => { try { const q = f(d.transaction('p', mode).objectStore('p')); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null) } catch { ok(null) } }) };
+  return {have, put: (i, v) => { have.set(i, v); return run('readwrite', s => s.put(v, i)) }, del: i => { have.delete(i); return run('readwrite', s => s.delete(i)) }, load: async () => { for (const k of await run('readonly', s => s.getAllKeys()) || []) { const v = await run('readonly', s => s.get(k)); if (v && !have.has(k)) have.set(k, v) } FINDER.go() }};
+})();
+// A photo that hasn't been read yet: the full ones on this phone, or the small copy everyone in the yarn room can see.
+const gave = {}, unreadPhoto = y => !gave[y.id] && (SHOTS.have.has(y.id) || !!(y.need || y.short) && !!y.pic && !y.peek && (!DB.me || !y.by || y.by === DB.me || Date.now() - y.added > 6e5));
 const FINDER = window.FINDER = {
-  looking: y => reading.has(y.id) || !!y.find && !tried[y.id] && !FINDER.off && !FINDER.out(),
+  photo: unreadPhoto,
+  looking: y => reading.has(y.id) || unreadPhoto(y) && !FINDER.off && !FINDER.out() || !!y.find && !tried[y.id] && !FINDER.off && !FINDER.out(),
   // When the day's free lookups are gone, this is when they're back.
   out: () => READ.out?.() || 0, back: () => new Date(FINDER.out() + 6e4).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}),
   async go() {
     const o = DB.ready && FINDER.out(); if (o) { clearTimeout(later); later = setTimeout(FINDER.go, Math.min(o - Date.now() + 6e4, 36e5)); return SCAN.found?.(null) }
-    if (asking || !DB.ready || !navigator.onLine) return; S().yarn.filter(unread).slice(0, 6).forEach(y => paintNow(y.id)); if (!S().yarn.some(y => (y.find || y.tint) && !tried[y.id])) return; asking = true; const can = await READ.can().catch(() => false); asking = false;
+    if (asking || !DB.ready || !navigator.onLine) return; S().yarn.filter(unread).slice(0, 6).forEach(y => paintNow(y.id)); if (!S().yarn.some(y => unreadPhoto(y) || (y.find || y.tint) && !tried[y.id])) return; asking = true; const can = await READ.can().catch(() => false); asking = false;
     if (!can) { FINDER.off = true; return SCAN.found?.(null) } FINDER.off = false; if (S().yarn.some(y => (y.find || y.tint) && theirs(y))) { clearTimeout(later); later = setTimeout(FINDER.go, 61e3) } const free = y => !theirs(y) && !tried[y.id] && !flying.has(y.id) && (after[y.id] || 0) <= Date.now();
-    for (const y of S().yarn.filter(y => y.find && free(y))) { if (flying.size >= 4) return; FINDER.name(y.id, y.codes[0]) }
+    for (const y of S().yarn.filter(y => unreadPhoto(y) && !flying.has(y.id) && (after[y.id] || 0) <= Date.now())) { if (flying.size >= 4) return; FINDER.read(y.id) }
+    for (const y of S().yarn.filter(y => y.find && free(y) && !unreadPhoto(y))) { if (flying.size >= 4) return; FINDER.name(y.id, y.codes[0]) }
     if (!flying.size && READ.tint) { const y = S().yarn.find(y => y.tint && !y.find && free(y)); if (y) FINDER.paint(y.id, y.img) }
+  },
+  // Reads a photo that's been waiting. It comes before the barcode lookup: it's one request instead of several, and most store brands aren't listed.
+  async read(i) {
+    flying.add(i); reading.add(i); let wait = 0; const k = SHOTS.have.get(i); SCAN.found?.(null);
+    try { const l = k?.l || [await (await fetch(DB.yarn(i).pic)).blob()], r = await askBlobs(ASKL, l); reading.delete(i); SHOTS.del(i); took(i, r, {quiet: true, bare: k?.bare, ims: k?.bare ? await Promise.all(l.map(b => createImageBitmap(b))) : null}) }
+    catch (e) { console.error(e); reading.delete(i); if (!/resting/.test(e.message)) tries['p' + i] = (tries['p' + i] || 0) + 1; if ((tries['p' + i] || 0) > 4) gave[i] = 1; else after[i] = Date.now() + (wait = /429|quota|exhausted/i.test(e.message) ? 8000 : 4000 * (tries['p' + i] || 1)) }
+    flying.delete(i); draw(); SCAN.found?.(null); if (wait) setTimeout(FINDER.go, wait + 50); FINDER.go();
   },
   async name(i, c) {
     flying.add(i); let wait = 0;
@@ -150,7 +167,8 @@ const FINDER = window.FINDER = {
   },
   async paint(i, img) { flying.add(i); let wait = 0; try { const c = shades({colors: await READ.tint(img)}), y = DB.yarn(i); if (y?.tint) DB.change(() => { if (c.length && !y.pic) y.colors = c; delete y.tint }) } catch (e) { console.error(e); tries['t' + i] = (tries['t' + i] || 0) + 1; if (tries['t' + i] > 2) { const y = DB.yarn(i); if (y?.tint) DB.change(() => { delete y.tint }) } else after[i] = Date.now() + (wait = 20000) } flying.delete(i); setTimeout(FINDER.go, wait || 4000) }
 };
-addEventListener('online', () => FINDER.go());
+addEventListener('online', () => FINDER.go()); setTimeout(SHOTS.load, 1500);
+if (window.document) document.addEventListener('visibilitychange', () => { if (!document.hidden) FINDER.go() });
 
 // Her own photo first, then the store's picture, with the drawn skein underneath in case that picture ever disappears.
 const web = u => /^https:\/\//.test(u || '') ? u : '';
@@ -291,7 +309,7 @@ $('labF').onchange = async e => { const l = [...e.target.files].slice(0, 8); e.t
 function slices(im) { const W = im.naturalWidth, H = im.naturalHeight, a = Math.max(W, H) / Math.min(W, H); if (a < 2.1) return [fit(im, 1500)]; const n = Math.min(8, Math.ceil(a / 1.1)), wide = W > H, L = Math.max(W, H), S = Math.min(W, H), len = Math.min(L, L / n * 1.3), k = Math.min(1, 1200 / S);
   return Array.from({length: n}, (_, j) => { const at = (L - len) * j / (n - 1), c = document.createElement('canvas'); c.width = (wide ? len : S) * k; c.height = (wide ? S : len) * k; c.getContext('2d').drawImage(im, wide ? at : 0, wide ? 0 : at, wide ? len : S, wide ? S : len, 0, 0, c.width, c.height); return c }) }
 const MANY = 'These photos show one item. Its label wraps around it, so each photo shows a different part, and they overlap. Put the parts together. If a word is cut off in one photo, read it from another. ';
-const askPhotos = async (p, l) => READ.photo((l.length > 1 ? MANY : '') + p, await Promise.all(l.map(c => new Promise(k => c.toBlob(k, 'image/jpeg', .84)))));
+const blobs = l => Promise.all(l.map(c => new Promise(k => c.toBlob(k, 'image/jpeg', .84)))), askBlobs = (p, l) => READ.photo((l.length > 1 ? MANY : 'The photo may be small, sideways or upside down. ') + p, l), askPhotos = async (p, l) => askBlobs(p, await blobs(l));
 const lacks = y => y.thing ? [] : [y.weight === '' && 'weight', !y.yards && 'yards', !y.fiber && 'fiber'].filter(Boolean), andList = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l.at(-1) : l[0] || '';
 
 // Its picture should show the yarn, not the print: a square from the best photo, around the part with no label.
@@ -300,16 +318,22 @@ function portrait(l, r) {
   if (a.length === 4 && a.every(v => v >= 0 && v <= 1000) && a[2] - a[0] > 40 && a[3] - a[1] > 40) { const h = (a[2] - a[0]) / 1000 * H, w = (a[3] - a[1]) / 1000 * W; s = Math.min(m, Math.max(Math.min(w, h), m * .4)); y = (a[0] + a[2]) / 2000 * H; x = (a[1] + a[3]) / 2000 * W }
   x = Math.min(W - s, Math.max(0, x - s / 2)); y = Math.min(H - s, Math.max(0, y - s / 2)); const c = document.createElement('canvas'); c.width = c.height = 320; c.getContext('2d').drawImage(im, x, y, s, s, 0, 0, 320, 320); return c.toDataURL('image/jpeg', .76) }
 // Reading the label names a skein that isn't listed online, or fills in what's missing. A photo becomes its picture only if it has none.
+const refresh = () => { SCAN.found?.(null); draw(); if ($('sheet').open && again && !$('shB').querySelector('form:focus-within')) again() };
 async function readLabel(i, ims) {
-  if (!i || !DB.yarn(i)) return; const show = () => { SCAN.found?.(null); draw(); if ($('sheet').open && again && !$('shB').querySelector('form:focus-within')) again() }, was = DB.yarn(i), fresh = !!(was.need || was.short), bare = !web(was.img) && !was.pic; reading.add(i); if (bare) DB.change(() => { DB.yarn(i).pic = portrait(ims) }); show(); let r = null;
-  try { r = await askPhotos(ASKL, ims) } catch (e) { console.error(e) } reading.delete(i); const y = DB.yarn(i), t = (v, n = 80) => String(v || '').trim().slice(0, n); if (!y) return show(); if (bare && r) DB.change(() => { y.pic = portrait(ims, r) });
-  if (!r) { show(); return toast(FINDER.out() ? `Today’s free label readings are used up. Try again after ${FINDER.back()}, or type it in.` : 'The label couldn’t be read just now. Try again, or type it in.') }
+  if (!i || !DB.yarn(i)) return; const was = DB.yarn(i), bare = !web(was.img) && !was.pic; reading.add(i); flying.add(i); delete gave[i]; delete tries['p' + i]; if (bare) DB.change(() => { DB.yarn(i).pic = portrait(ims) }); refresh(); const l = await blobs(ims); SHOTS.put(i, {l, bare}); let r = null;
+  try { r = await askBlobs(ASKL, l) } catch (e) { console.error(e) } reading.delete(i); flying.delete(i); if (!DB.yarn(i)) { SHOTS.del(i); return refresh() }
+  if (!r) { after[i] = Date.now() + 8000; setTimeout(FINDER.go, 8050); refresh(); return toast(FINDER.out() ? `Photo saved. Today’s free readings are used up, so it’ll be read when the app is open after ${FINDER.back()}.` : 'Photo saved. It’ll be read in a moment.') }
+  SHOTS.del(i); took(i, r, {bare, ims}); FINDER.go();
+}
+// Fills in what a photo said. Quiet when it was read in the background.
+function took(i, r, {quiet, bare, ims} = {}) {
+  const y = DB.yarn(i), t = (v, n = 80) => String(v || '').trim().slice(0, n), say = quiet ? () => {} : toast; if (!y) return; const fresh = !!(y.need || y.short); if (bare && ims) DB.change(() => { y.pic = portrait(ims, r) });
   const w = String(r.weight ?? '').match(/[0-7]/), c = shades(r), yd = +r.yards > 0 && +r.yards < 9999 ? Math.round(+r.yards) : 0;
-  if (!fresh) { const gap = lacks(y), u = DB.change(() => { y.brand ||= t(r.brand); y.line ||= t(r.yarn); y.fiber ||= t(r.fiber); y.num ||= t(r.number, 30); if (y.weight === '' && w) y.weight = +w[0]; y.yards ||= yd }), left = lacks(y), did = gap.filter(x => !left.includes(x)); show(); return toast(did.length ? `Filled in the ${andList(did)}.${left.length ? ` Didn’t see the ${andList(left)}.` : ''}` : 'Nothing new could be read. Try closer up, or type it in.', did.length ? u : null) }
-  if (isThing(r)) { const u = DB.change(() => { asThing(y, r); if (!y.img) y.web = 'your photo' }); show(); return toast(`Named ${yName(y)}.`, u) }
-  if (!(r.color || (r.yarn && !y.short))) { show(); return toast('That label couldn’t be read. Try again closer up, or type it in.') }
-  const u = DB.change(() => { y.color = t(r.color) || t(r.yarn); if (r.color) delete y.short; else y.short = true; y.brand = t(r.brand) || y.brand; y.line = t(r.yarn) || y.line; y.fiber = t(r.fiber) || y.fiber; y.num = t(r.number, 30) || y.num; if (w) y.weight = +w[0]; if (yd) y.yards = yd; if (c.length && !y.img) y.colors = c; if (!y.img) y.web = 'your photo of the label'; delete y.need; delete y.find }), left = lacks(y); show();
-  toast(y.short ? `Got the yarn, ${yName(y)}, but not its color name. Try again, or type it in.` : `Named ${yName(y)}.${left.length ? ` Didn’t see the ${andList(left)}.` : ''}`, u);
+  if (!fresh) { const gap = lacks(y), u = DB.change(() => { y.brand ||= t(r.brand); y.line ||= t(r.yarn); y.fiber ||= t(r.fiber); y.num ||= t(r.number, 30); if (y.weight === '' && w) y.weight = +w[0]; y.yards ||= yd }), left = lacks(y), did = gap.filter(x => !left.includes(x)); refresh(); return say(did.length ? `Filled in the ${andList(did)}.${left.length ? ` Didn’t see the ${andList(left)}.` : ''}` : 'Nothing new could be read. Try closer up, or type it in.', did.length ? u : null) }
+  if (isThing(r)) { const u = DB.change(() => { asThing(y, r); if (!y.img) y.web = 'your photo' }); refresh(); return say(`Named ${yName(y)}.`, u) }
+  if (!(r.color || (r.yarn && !y.short))) { DB.change(() => { y.peek = true }); refresh(); return say('That label couldn’t be read. Try again closer up, or type it in.') }
+  const u = DB.change(() => { y.color = t(r.color) || t(r.yarn); if (r.color) delete y.short; else { y.short = true; y.peek = true } y.brand = t(r.brand) || y.brand; y.line = t(r.yarn) || y.line; y.fiber = t(r.fiber) || y.fiber; y.num = t(r.number, 30) || y.num; if (w) y.weight = +w[0]; if (yd) y.yards = yd; if (c.length && !y.img) y.colors = c; if (!y.img) y.web = 'your photo of the label'; delete y.need; delete y.find; if (!y.short) delete y.peek }), left = lacks(y); refresh();
+  say(y.short ? `Got the yarn, ${yName(y)}, but not its color name. Try again, or type it in.` : `Named ${yName(y)}.${left.length ? ` Didn’t see the ${andList(left)}.` : ''}`, u);
 }
 UI.snapLabel = async i => { const l = await label(); if (l?.length) readLabel(i || SCAN.blank(), l) };
 async function formLabel() { const fm = form, l = await label(); if (!l?.length || fm !== form) return; UI.msg('Reading the label…', true); try { const r = await askPhotos(ASKF, l); if (fm !== form) return; UI.fill(r || {}); UI.msg(r?.color || r?.yarn || isThing(r) ? 'Check these against the label before you save.' : 'The label couldn’t be read. Try again closer up, or type it in.') } catch (x) { console.error(x); if (fm === form) UI.msg('The label couldn’t be read just now. You can type it in.') } }
