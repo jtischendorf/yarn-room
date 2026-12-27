@@ -41,6 +41,10 @@ const DB = window.DB = {
   // Taking a skein out: it leaves the tote and counts as being used until its project is finished.
   pull(y, tote, n, p) { DB.stock(y, tote, -n); DB.bump(y.wip, p || '', n); DB.log('pull', {y: y.id, n, tote, p: p || ''}) },
   back(y, p, n, tote) { n = Math.min(n, y.wip[p] || 0); DB.bump(y.wip, p, -n); DB.stock(y, tote, n); DB.log('back', {y: y.id, n, tote, p}) },
+  // Off one project and onto another.
+  swap(y, p, to, n, part = 0) { n = Math.min(n, y.wip[p] || 0); part = Math.min(part, y.partOut[p] || 0); DB.bump(y.wip, p, -n); DB.bump(y.wip, to, n); DB.bump(y.partOut, p, -part); DB.bump(y.partOut, to, part); DB.log('swap', {y: y.id, n, ...(part && {part}), p: to, was: p}) },
+  // The tote a yarn on a project last came out of, or nothing if it never was in one.
+  cameFrom(y, p) { const l = S.log.filter(l => l.k === 'pull' && l.y === y.id).sort((a, b) => a.t - b.t); const x = l.filter(l => l.p === p).at(-1) || l.at(-1); return x && DB.tote(x.tote) ? x.tote : '' },
   pullPart(y, tote, p) { DB.bump(y.parts, tote, -1); DB.bump(y.partOut, p || '', 1); DB.log('pull', {y: y.id, n: 0, part: 1, tote, p: p || ''}) },
   // Only part of a skein is left: the skein is used, and the leftover goes in a tote as a partial.
   partLeft(y, p, tote) { if (y.wip[p]) { DB.bump(y.wip, p, -1); DB.log('use', {y: y.id, n: 1, p}) } else { DB.bump(y.partOut, p, -1); DB.log('use', {y: y.id, n: 0, part: 1, p}) } DB.bump(y.parts, tote, 1); DB.log('back', {y: y.id, n: 0, part: 1, tote, p}) },
