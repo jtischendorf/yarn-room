@@ -101,7 +101,7 @@ async function open(mode = ctx.mode, o = {}) {
   if (o.proj) { outs = []; ctx.from = '' } Object.assign(ctx, {mode, pend: null}, o); setup(); if (!$('scan').open) { $('scan').showModal(); if (!after) $('res').hidden = true } $('try').hidden = !DB.s.demo; if (after) { show(after); after = null }
   if (desk) $('typI').focus(); if (cam) return; const me = ++tick; $('camT').textContent = 'Starting the camera…';
   try { const s = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: desk ? 3840 : 1920}, height: {ideal: desk ? 2160 : 1080}}}); if (me !== tick || !$('scan').open) return s.getTracks().forEach(t => t.stop()); cam = s; $('vid').srcObject = s; $('vid').hidden = false; $('cam').classList.remove('off'); $('camT').textContent = ''; await $('vid').play(); $('cam').classList.toggle('desk', desk); say(desk ? 'Hold a barcode about a foot away, then move it slowly closer' : 'Put the line across one barcode', true, desk ? 6000 : 0) }
-  catch (e) { console.error(e); if (me === tick) $('camT').textContent = e.name === 'NotAllowedError' ? 'The camera is blocked for this site. Allow it in your browser’s settings for this page, then open Scan again. You can also type the number.' : e.name === 'NotReadableError' ? 'Another program is using the camera. Close it, then open Scan again. You can also type the number.' : 'The camera isn’t available here. Use a photo of the barcode, or type the number.'; return }
+  catch (e) { console.error(e); if (me === tick) $('camT').textContent = e.name === 'NotAllowedError' ? 'The camera is blocked for this site. Allow it in your browser’s settings for this page, then open Scan again. You can also type the number.' : e.name === 'NotReadableError' ? 'Another program is using the camera. Close it, then open Scan again. You can also type the number.' : 'The camera isn’t available here. Tap Read the label to use a photo, or type the number.'; return }
   const c = document.createElement('canvas'), x = c.getContext('2d', {willReadFrequently: true}), v = $('vid');
   // Three matching reads in a row count as a scan, five for the short 8-digit kind, because a soft picture can now and then give a wrong number. The same barcode has to leave the frame before it counts again.
   // Reads only what's inside the frame on the screen. The camera sees far more than it shows, above and below. A barcode has to stay under the
@@ -199,19 +199,25 @@ $('batD').onclick = () => { if (ctx.mode === 'move') { if (mvs.some(o => o.ask))
 $('nobar').onclick = () => { const l = DB.s.yarn.filter(y => !y.codes.length && !y.need && (ctx.mode === 'in' || DB.has(y))).sort((a, b) => b.added - a.added).slice(0, 18), go = f => { $('res').hidden = true; f() }, first = ctx.mode === 'in';
   show({t: 'No barcode', s: ctx.mode === 'use' ? 'Its label says which yarn it is, even if you’ve never added it.' : l.length ? 'Pick it if it’s one you’ve added before, or photograph its label.' : first ? 'One photo of the label fills everything in.' : 'Photograph its label to find it, or type its color below.', a: [['Photograph its label', () => go(first ? () => { if (!wait(() => U.snapLabel())) U.snapLabel() } : ctx.mode === 'use' ? takeNew : () => U.whichYarn(y => act[ctx.mode](y)))], ...l.map(y => [U.yName(y), () => go(() => act[ctx.mode](y))]), ...(ctx.mode === 'use' ? [['New yarn, type it in', () => away(() => U.yarnForm(null))]] : []), ...(first ? [['Yarn, type it in', () => away(() => U.yarnForm(null))], ['Something else, type it in', () => away(() => U.yarnForm(null, '', null, true))], ['Finished pieces', () => away(() => U.past())]] : [])]}) };
 $('try').onclick = () => { const l = DB.s.yarn.filter(y => y.codes.length && (ctx.mode === 'in' || DB.total(y))); if (l.length) code(l[Math.floor(Math.random() * l.length)].codes[0]) };
-$('ph').onclick = () => $('phF').click();
-$('phF').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const im = await U.load(f); for (const m of [1000, 1600, 640]) { const t = await decode(U.fit(im, m)); if (t) return code(t) } show({t: 'No barcode found', s: 'Try again closer up, or type the number.'}) } catch (x) { console.error(x); show({t: 'That photo couldn’t be read'}) } };
+// The label camera, for anything the scanner can't get. A barcode it happens to catch is used if two pictures agree on it. Otherwise the label says what the yarn is.
+async function shoot() {
+  const l = await U.label(); if (!l?.length) return; $('res').hidden = true; say('Reading the label…', true, 4000); const seen = {}, t0 = Date.now(), pics = l.length > 1 ? l : [l[0], U.fit(l[0], 1000), U.fit(l[0], 700)];
+  for (const c of pics) { if (Date.now() - t0 > 2500) break; const t = await decode(c).catch(() => ''); if (/^\d{12,13}$/.test(t || '') && (seen[t] = (seen[t] || 0) + 1) > 1) return code(t) }
+  if (ctx.mode === 'in') { const go = () => U.readLabel(SCAN.blank(), l); return wait(go) || go() }
+  U.whichYarn(y => act[ctx.mode](y), ctx.mode === 'use' ? (l, r) => U.readLabel(SCAN.blank(), l, r) : null, l);
+}
+$('ph').onclick = shoot;
 $('n-scan').onclick = () => { ctx.from = ''; if (!mvs.length) ctx.to = ''; wake(); open() };
 // The phone's own camera takes over for a photo, which can leave the scanner's picture frozen. This starts it again.
 const wakeCam = () => { if (!$('scan').open || !cam) return; const p = ctx.pend; stop(); open(ctx.mode); ctx.pend = p };
-document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeCam() }); for (const i of ['picF', 'phF']) { $(i).addEventListener('change', wakeCam); $(i).addEventListener('cancel', wakeCam) }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeCam() }); for (const i of ['picF']) { $(i).addEventListener('change', wakeCam); $(i).addEventListener('cancel', wakeCam) }
 // Yarn nobody has added before, going straight onto a project without ever being in a tote.
 function brandNew(y, n = 1) { if (!y) { y = {id: DB.id('y'), codes: [], color: 'New item', brand: '', line: '', num: '', fiber: '', note: '', weight: '', yards: 0, colors: [], pic: '', stock: {}, wip: {}, parts: {}, partOut: {}, again: false, added: Date.now(), need: true}; DB.change(s => { s.yarn.push(y) }) }
   const from = ctx.from; ctx.from = ''; act.use(y); ctx.from = from; const o = outs[0]; o.ask = ''; o.made = true; if (n > 1) setOut(o, n); else list(); say(y.need ? 'Got it. Reading its label' : `${U.yName(y)}${o.p ? ', for ' + named(o.p) : ' is out'}`); return y }
 // What to do with yarn that isn't here yet.
 const newYarn = (v = '') => { const use = ctx.mode === 'use', go = f => { $('res').hidden = true; f() }; show({t: 'New yarn', s: use ? `It goes straight ${ctx.proj ? 'onto ' + named(ctx.proj) : 'onto the project'}.` : '', a: [['Photograph its label', () => go(use ? takeNew : () => { if (!wait(() => U.snapLabel())) U.snapLabel() })], ['Type it in', () => away(() => { U.yarnForm(null); if (v) $('yc').value = v })]]}) };
 const takeNew = () => U.whichYarn(y => act.use(y), (l, r) => U.readLabel(SCAN.blank(), l, r));
-window.SCAN = {ctx, open, code,
+window.SCAN = {ctx, open, code, shoot,
   // Lets go of the camera while the label camera has it, and gives back a way to pick it up again.
   rest() { const on = $('scan').open && !!cam; if (on) stop(); return () => { if (on && $('scan').open) { const p = ctx.pend; open(ctx.mode); ctx.pend = p } } },
   // Yarn with no barcode at all, about to be named from a photo.
