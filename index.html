@@ -37,6 +37,7 @@
  <form id="typ"><input id="typI" aria-label="Type a barcode number or a color name" placeholder="Or type a number or color" autocomplete="off" autocapitalize="none" required><button class="go">Enter</button></form>
  <div class="lo"><button class="sec" id="ph">Use a photo</button><button class="sec" id="nobar">No barcode on it</button><button class="sec" id="try" hidden>Try a sample skein</button></div></div>
  <input type="file" id="phF" accept="image/*" capture="environment" hidden></dialog>
+<dialog id="big" aria-label="Label photos"><button class="x" id="bigX" aria-label="Close">×</button><div id="bigL"></div></dialog>
 <dialog id="acct" aria-labelledby="acT"><button class="x" id="acX" aria-label="Close">×</button><div class="bd"><h2 id="acT">Account</h2><p>Signed in as <b id="p-mail"></b></p><label class="f">First name (optional)<input id="p-who" maxlength="30" autocomplete="given-name" placeholder="Shows on what you do"></label><p id="p-msg" role="status"></p>
  <section id="shr" aria-labelledby="shH" hidden><h3 id="shH">Sharing</h3><p id="h-p" class="dim"></p><ul id="h-l"></ul><button class="go" id="h-inv" type="button">Invite someone</button>
  <div id="h-new" class="note" hidden><b>Their code</b><strong id="h-code"></strong><small>Use it once, within 7 days. After that they can come and go until you remove them.</small><button class="go" id="h-copy" type="button">Copy the invite</button></div>

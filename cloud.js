@@ -29,9 +29,11 @@ const swap = (a, b) => d => { for (const f of ['wip', 'partOut']) if (d[f] && a 
 const unpack = (d, id) => { if (d.codes) for (const f of window.DB.COUNTS) { const o = d[f] ||= {}; for (const k in o) { const at = id + f + k; if (o[k] < 0) low.add(at); else low.delete(at); if (!(o[k] > 0)) delete o[k] } } return swap('-', '')(d) };
 // Only what changed gets saved, so two people working on the same yarn don't undo each other.
 const edits = (id, was, is) => { const a = pack(JSON.parse(was)), b = pack(JSON.parse(is)), o = {}; for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { if (window.DB.COUNTS.includes(k) && a[k] && b[k]) for (const j of new Set([...Object.keys(a[k]), ...Object.keys(b[k])])) { const n = b[k][j] || 0, d = n - (a[k][j] || 0); if (d) o[k + '.' + j] = low.has(id + k + j) ? n : F.increment(d) } else if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) o[k] = k in b ? b[k] : F.deleteField() } return o };
+// The photos of a label are kept apart from the yarn, and only fetched when someone looks at them, so the list stays quick.
+const labelAt = i => rec('info', 'label-' + i);
 function push(d) {
   const logs = {}, ops = []; for (const [k, t, was] of d) { const i = k.indexOf('/'), c = k.slice(0, i), id = k.slice(i + 1);
-    if (c === 'log') { if (t) where[id] = month(JSON.parse(t).t); (logs[where[id] || month(Date.now())] ||= {})[id] = t || '' } else if (c === 'info') ops.push(w => w.set(rec('info', 'settings'), {[id]: t == null ? null : JSON.parse(t)}, {merge: true})); else if (t == null) ops.push(w => w.delete(rec(c, id))); else if (was == null) ops.push(w => w.set(rec(c, id), pack(JSON.parse(t)))); else { const e = edits(id, was, t); if (Object.keys(e).length) ops.push(w => w.update(rec(c, id), e)) } }
+    if (c === 'log') { if (t) where[id] = month(JSON.parse(t).t); (logs[where[id] || month(Date.now())] ||= {})[id] = t || '' } else if (c === 'info') ops.push(w => w.set(rec('info', 'settings'), {[id]: t == null ? null : JSON.parse(t)}, {merge: true})); else if (t == null) { ops.push(w => w.delete(rec(c, id))); if (c === 'yarn' && JSON.parse(was || '{}').label) ops.push(w => w.delete(labelAt(id))) } else if (was == null) ops.push(w => w.set(rec(c, id), pack(JSON.parse(t)))); else { const e = edits(id, was, t); if (Object.keys(e).length) ops.push(w => w.update(rec(c, id), e)) } }
   for (const [m, x] of Object.entries(logs)) { const e = Object.entries(x); for (let i = 0; i < e.length; i += 500) ops.push(w => w.set(rec('log', m), {m: Object.fromEntries(e.slice(i, i + 500))}, {merge: true})) }
   for (let i = 0; i < ops.length; i += 100) { const w = F.writeBatch(fs); ops.slice(i, i + 100).forEach(f => f(w)); w.commit().catch(bad) }
 }
@@ -40,7 +42,7 @@ function listen() {
   const same = (c, k) => { const x = D.s[c].find(x => x.id === k); return x && JSON.stringify(x) }; stops.forEach(f => f());
   stops = [...LISTS.map(c => F.onSnapshot(col(c), {includeMetadataChanges: true}, s => { s.docChanges().forEach(x => { const k = x.doc.id; if (x.type === 'removed') D.put(c + '/' + k, null); else { const t = JSON.stringify(unpack(x.doc.data(), k)); if (t !== same(c, k)) D.put(c + '/' + k, t) } }); done(c, s) }, lost)),
     F.onSnapshot(col('log'), s => { s.docChanges().forEach(x => { for (const [id, t] of Object.entries(x.doc.data()?.m || {})) { where[id] = x.doc.id; if (t !== (same('log', id) || '')) D.put('log/' + id, t || null) } }); D.redraw() }, lost),
-    F.onSnapshot(col('info'), s => { s.docs.forEach(d => { for (const [k, v] of Object.entries(d.data())) D.put('info/' + k, v == null ? null : JSON.stringify(v)) }); D.redraw() }, lost)];
+    F.onSnapshot(rec('info', 'settings'), d => { for (const [k, v] of Object.entries(d.data() || {})) D.put('info/' + k, v == null ? null : JSON.stringify(v)); D.redraw() }, lost)];
 }
 
 // ---- reading labels and looking up barcodes, with Google's model
@@ -78,7 +80,7 @@ async function find(code) {
 // The yarn's colors from its picture, for the few pictures the page isn't allowed to read by itself.
 const tint = img => race(`Look at the picture at ${img}
 It shows yarn. Reply with JSON only: {"seen":boolean,"colors":[string]}. seen: true only if you could open and see the picture. colors: the 1 to 3 main colors of the yarn itself as #rrggbb, most common first, ignoring the label and background. Use one color for solid yarn.`, r => { const c = json(r.text()); return c.seen && opened(r).length ? (c.colors || []).slice(0, 3) : [] });
-window.CLOUD = {live, start: () => auth.authStateReady().then(() => auth.currentUser ? enter(auth.currentUser) : screen('create')).catch(e => { console.error(e); screen('signin'); err(plain(e)) }), account: at => openAccount(at), away, shares: () => can || away()};
+window.CLOUD = {live, start: () => auth.authStateReady().then(() => auth.currentUser ? enter(auth.currentUser) : screen('create')).catch(e => { console.error(e); screen('signin'); err(plain(e)) }), account: at => openAccount(at), away, label: {put: (i, l) => F.setDoc(labelAt(i), {l, t: Date.now()}), get: async i => (await F.getDocFromServer(labelAt(i))).data()?.l || null}, shares: () => can || away()};
 if (live) window.READ = {can: async () => !!model, find, tint, photo: async (p, l) => { const parts = await Promise.all([l].flat().map(async b => ({inlineData: {mimeType: 'image/jpeg', data: await b64(b)}}))); const ask = async k => { asked[k].push(Date.now()); try { return json((await eyes[k].generateContent([p, ...parts])).response.text()) } catch (e) { tired(k, e); throw e } }, a = next(), b = 1 - a; if (!spare(a)) throw Error('429 resting');
   return new Promise((ok, no) => { let left = 1, sent = false; const other = () => { if (sent || !spare(b)) return; sent = true; left++; run(b) }, run = k => ask(k).then(ok, e => { left--; other(); if (!left) no(e) }), t = setTimeout(other, 7000); run(a); setTimeout(() => clearTimeout(t), 7100) }) }, out: restOver};
 
