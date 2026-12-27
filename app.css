@@ -160,3 +160,4 @@ html,body{overscroll-behavior-y:none}dialog{overscroll-behavior:contain}
 .seg button{flex:1 0 auto}.kn button{display:grid;place-items:center;padding:0 0 4px}#rng input{-webkit-appearance:none;appearance:none}@media(max-width:560px){#view>.hd>.seg{width:100%}#view>.hd>.seg button{padding-inline:5px}}
 .rows li.on2{grid-template-columns:minmax(0,1fr) auto}.rows li.on2 .sec{display:block;width:auto;min-height:44px;padding:0 16px}
 #bat [data-sw]{min-height:44px;border:1.500px solid #ddd1e4;border-radius:11px;padding:0 12px;font-weight:700;background:#fff;color:#1c1024;max-width:100%;font-size:16px}
+#yF.bare .xb,#yF.bare>.cs,#lab.one .tip2,#lab.one #labD{display:none}
