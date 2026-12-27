@@ -90,8 +90,11 @@ function chart() {
 }
 // The banner: one stripe per color, as wide as its share of the stash.
 function fabric() {
-  const l = DB.yarns.filter(DB.total).sort((a, b) => hue(a) - hue(b)), all = l.flatMap(y => Array(DB.total(y)).fill(y)); const src = all.length ? all : ['#7a3fa8', '#ee4b36', '#e9a400', '#1c7c7d'].map(c => ({colors: [c]}));
-  const cv = $('fabric'), W = cv.clientWidth, w = W < 700 ? 15 : 20; knit(cv, (i, y, n) => { if (y < 1) return null; const f = (i + ((y >> 1) % 2 ? .5 : 0) + Math.sin(y * .9) * .7) / n, s = src[Math.max(0, Math.min(src.length - 1, Math.floor(f * src.length)))], c = cols(s); return c[(y >> 1) % c.length] }, w);
+  const l = DB.yarns.filter(DB.total).sort((a, b) => hue(a) - hue(b)), all = l.flatMap(y => Array(DB.total(y)).fill(y)); const src = all.length ? all : ['#7a3fa8', '#ee4b36', '#e9a400', '#1c7c7d'].map(c => ({colors: [c]})); onNeedle($('fabric'), src);
+}
+// Knitted fabric hanging from a wooden needle, in the colors given.
+function onNeedle(cv, src) {
+  const W = cv.clientWidth, w = W < 700 ? 15 : 20; knit(cv, (i, y, n) => { if (y < 1) return null; const f = (i + ((y >> 1) % 2 ? .5 : 0) + Math.sin(y * .9) * .7) / n, s = src[Math.max(0, Math.min(src.length - 1, Math.floor(f * src.length)))], c = cols(s); return c[(y >> 1) % c.length] }, w);
   const g = cv.getContext('2d'), n = Math.ceil(W / w), r = W / n, h = r * .8, y = h * .9; g.fillStyle = '#2a1533'; g.fillRect(0, 0, W, y + 2); const gr = g.createLinearGradient(0, y - 9, 0, y + 6); gr.addColorStop(0, '#f3cf9a'); gr.addColorStop(.4, '#d79b58'); gr.addColorStop(1, '#84501f'); g.fillStyle = gr; g.fillRect(0, y - 8, W, 13);
   for (let i = 0; i < n; i++) { const c = cols(src[Math.min(src.length - 1, Math.floor(i / n * src.length))])[0]; g.lineCap = 'round'; for (const [k, z] of [[ART.mix(c, '#1a0620', .45), r * .34], [c, r * .24]]) { g.beginPath(); g.moveTo(i * r + r * .3, y + h * .9); g.bezierCurveTo(i * r + r * .1, y - h * 1.150, i * r + r * .9, y - h * 1.150, i * r + r * .72, y + h * .9); g.strokeStyle = k; g.lineWidth = z; g.stroke() } }
 }
@@ -111,6 +114,9 @@ function ladder() {
   $('lad').innerHTML = WT.map((t, i) => { const l = DB.yarns.filter(y => y.weight === i && DB.has(y)), n = sum(l.map(DB.has)), h = 4 + i * 4.500, c = l.sort((a, b) => DB.total(b) - DB.total(a))[0], k = c ? cols(c)[0] : '#a99ab3', s = 5 + i * 1.800;
     return `<button data-w="${i}" id="lad-${i}" aria-pressed="${wt === String(i)}"${n ? '' : ' class="nil"'}><svg viewBox="0 0 110 40" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="-5" y="${20 - h / 2}" width="120" height="${h}" rx="${h / 2}" fill="${k}"/><path d="${Array.from({length: Math.ceil(120 / s)}, (_, j) => `M${j * s - 4} ${20 + h / 2}q${s * .2} ${-h * .75} ${s * .9} ${-h}`).join('')}" fill="none" stroke="#1a0620" stroke-opacity=".35" stroke-width="${1 + i * .16}"/><rect x="-5" y="${20 - h / 2 + h * .12}" width="120" height="${h * .22}" fill="#fff" opacity=".28"/></svg><b>${wn(i)}${t}</b><span>${n}</span></button>` }).join('');
 }
+// The sign-in page gets the same knitting, in a rainbow.
+const RAIN = ['#a3182f', '#f47b20', '#fbd52e', '#7fc8a0', '#12a5a5', '#2f5f9e', '#7a3fa8', '#e62e84'].map(c => ({colors: [c]}));
+new ResizeObserver(() => { if ($('gk').clientWidth) onNeedle($('gk'), RAIN) }).observe($('gk'));
 let rT; const ro = new ResizeObserver(() => { clearTimeout(rT); rT = setTimeout(() => { if (!S()) return; fabric(); if (page === 'stats') chart() }, 120) });
 
 // ---- sheets
@@ -153,6 +159,7 @@ const FINDER = window.FINDER = {
   // When the day's free lookups are gone, this is when they're back.
   out: () => READ.out?.() || 0, back: () => new Date(FINDER.out() + 6e4).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}),
   async go() {
+    if (!S()) return;
     const o = DB.ready && FINDER.out(); if (o) { clearTimeout(later); later = setTimeout(FINDER.go, Math.min(o - Date.now() + 6e4, 36e5)); return SCAN.found?.(null) }
     if (asking || !DB.ready || !navigator.onLine) return; S().yarn.filter(unread).slice(0, 6).forEach(y => paintNow(y.id)); for (const i of [...SHOTS.have.keys()]) { const y = DB.yarn(i); if (y && readElsewhere(y)) SHOTS.del(i) }
     if (!S().yarn.some(y => unreadPhoto(y) || (y.find || y.tint) && !tried[y.id])) return; asking = true; const can = await READ.can().catch(() => false); asking = false;
