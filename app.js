@@ -387,8 +387,49 @@ const A = {
   labels: () => UI.labels(DB.places.map(toteLabel), true), label1: i => UI.labels([toteLabel(DB.tote(i))]),
   acct: () => { shut(); window.CLOUD.account() }, fresh: () => { if (DB.live && Date.now() - (UI.sure || 0) > 6000) { UI.sure = Date.now(); return toast('This empties the whole stash. Tap it again to go ahead.') } UI.sure = 0; if ($('sheet').open) shut(); toast('Emptied. Ready for the real stash.', DB.clear()) }, backup: () => file('yarn-room-backup.json', new Blob([DB.backup()], {type: 'application/json'})), restore: () => $('bakF').click()
 };
-document.addEventListener('click', e => { const g = e.target.closest('[data-go]'), b = e.target.closest('[data-act]'); if (g) { page = g.dataset.go; $('view').innerHTML = ''; draw(); const y = $('view').getBoundingClientRect().top + scrollY - 100; if (scrollY > y) scrollTo(0, y) } else if (b && !b.disabled) A[b.dataset.act]?.(b.dataset.id) });
+const goPage = p => { page = p; $('view').innerHTML = ''; draw(); const y = $('view').getBoundingClientRect().top + scrollY - 100; if (scrollY > y) scrollTo(0, y) };
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'), b = e.target.closest('[data-act]'); if (g) goPage(g.dataset.go); else if (b && !b.disabled) A[b.dataset.act]?.(b.dataset.id) });
 $('menu').onclick = UI.menu;
+// The menu button stays in the corner once its place in the banner scrolls away.
+new IntersectionObserver(([e]) => $('menu').classList.toggle('up', !e.isIntersecting), {rootMargin: '-40px 0px 0px'}).observe($('fabric'));
+
+// ---- swipes: sideways changes the page, down closes what's open, and pulling down at the top refreshes.
+const TABS = ['totes', 'yarn', 'made', 'stats']; let sw = null, fresh1 = false;
+// A row that scrolls sideways keeps the swipe until it reaches its end.
+const roams = (t, end, way, dx) => { for (let e = t; e && e !== end && e !== document.body; e = e.parentElement) { const o = getComputedStyle(e)[way === 'x' ? 'overflowX' : 'overflowY']; if (/auto|scroll/.test(o) && (way === 'x' ? e.scrollWidth > e.clientWidth + 2 && (dx < 0 ? e.scrollLeft < e.scrollWidth - e.clientWidth - 2 : e.scrollLeft > 2) : e.scrollHeight > e.clientHeight + 2 && e.scrollTop > 0)) return true } return false };
+// Something typed and not saved shouldn't vanish with a swipe.
+const typed = d => [...d.querySelectorAll('form input, form textarea, form select')].some(e => /checkbox|radio/.test(e.type) ? e.checked !== e.defaultChecked : e.tagName === 'SELECT' ? [...e.options].some(o => o.defaultSelected) && !e.selectedOptions[0]?.defaultSelected : e.type !== 'file' && e.value !== e.defaultValue);
+const ease = (e, on) => { e.style.transition = on ? 'transform .2s ease-out, opacity .2s' : 'none' };
+document.addEventListener('touchstart', e => {
+  sw = null; if (e.touches.length !== 1 || fresh1 || e.target.closest('input, select, textarea') || (window.visualViewport?.scale || 1) > 1.05) return;
+  const d = e.target.closest('dialog'), open = document.querySelector('dialog[open]'), {clientX: x, clientY: y} = e.touches[0]; if (d ? !/^(sheet|acct|big|scan)$/.test(d.id) : open || $('app').hidden) return;
+  sw = {d, t: e.target, x, y, at: e.timeStamp, way: '', edge: x < 24 || x > innerWidth - 24, top: (d ? d.scrollTop : scrollY) <= 0};
+}, {passive: true});
+document.addEventListener('touchmove', e => {
+  if (!sw) return; if (e.touches.length !== 1) return let1(); const dx = e.touches[0].clientX - sw.x, dy = e.touches[0].clientY - sw.y;
+  if (!sw.way) { if (Math.hypot(dx, dy) < 4) return; const side = Math.abs(dx) > Math.abs(dy) * 1.4, ok = side ? !sw.d && !sw.edge && !roams(sw.t, null, 'x', dx) : dy > 0 && sw.top && !roams(sw.t, sw.d, 'y') && !(sw.d && typed(sw.d)); if (!ok || !e.cancelable) return sw = null; sw.way = side ? 'x' : 'y'; ease(sw.d || (side ? $('view') : $('pull'))) }
+  if (e.cancelable) e.preventDefault(); sw.dx = dx; sw.dy = Math.max(0, dy);
+  if (sw.d) sw.d.style.transform = `translateY(${sw.dy}px)`;
+  else if (sw.way === 'x') { const k = TABS.indexOf(page) + (dx < 0 ? 1 : -1), far = TABS[k] ? dx : dx * .2; $('view').style.transform = `translateX(${far}px)`; $('view').style.opacity = TABS[k] ? 1 - Math.min(.5, Math.abs(dx) / innerWidth) : 1 }
+  else { const p = Math.min(110, sw.dy * .5); $('pull').hidden = false; $('pull').style.transform = `translate(-50%, ${p}px)`; $('pull').firstChild.style.transform = `rotate(${p * 4}deg)`; $('pull').classList.toggle('on', p >= 60) }
+}, {passive: false});
+const let1 = () => { const s = sw; sw = null; if (!s?.way) return; const e = s.d || (s.way === 'x' ? $('view') : $('pull')); ease(e, true); e.style.transform = ''; e.style.opacity = ''; if (e === $('pull')) setTimeout(() => { if (!fresh1) e.hidden = true }, 220) };
+document.addEventListener('touchcancel', let1);
+document.addEventListener('touchend', e => {
+  const s = sw; if (!s?.way) return sw = null; const ms = Math.max(1, e.timeStamp - s.at), quick = n => n > 45 && n / ms > .45;
+  if (s.d) { if (s.dy < 110 && !quick(s.dy)) return let1(); sw = null; ease(s.d, true); s.d.style.transform = 'translateY(100%)'; return setTimeout(() => { s.d.querySelector('.x').click(); s.d.style.transform = s.d.style.transition = '' }, 190) }
+  if (s.way === 'y') { if (s.dy * .5 < 60) return let1(); sw = null; return refreshAll() }
+  const n = Math.abs(s.dx), k = TABS[TABS.indexOf(page) + (s.dx < 0 ? 1 : -1)]; if (!k || n < innerWidth * .28 && !quick(n)) return let1();
+  sw = null; const v = $('view'); goPage(k); ease(v); v.style.opacity = 0; v.style.transform = `translateX(${s.dx < 0 ? 70 : -70}px)`; v.offsetWidth; ease(v, true); v.style.opacity = v.style.transform = '';
+});
+// Gets the newest version if there is one, and has another go at anything that couldn't be looked up.
+async function refreshAll() {
+  fresh1 = true; const p = $('pull'); ease(p, true); p.style.transform = 'translate(-50%, 60px)'; p.firstChild.style.transform = ''; p.classList.add('spin1');
+  await Promise.all([navigator.onLine && window.CLOUD?.live ? window.CLOUD.check() : 0, new Promise(r => setTimeout(r, 700))]);
+  if (navigator.onLine && !$('upd2').hidden) { toast('Getting the newest version…'); return $('upd2').click() }
+  for (const o of [tried, tries, after, gave]) for (const k in o) delete o[k]; draw(); FINDER.go();
+  toast(navigator.onLine ? 'Everything’s up to date.' : 'No connection. This is what’s saved on this phone.'); fresh1 = false; p.style.transform = ''; setTimeout(() => { p.hidden = true; p.classList.remove('spin1', 'on') }, 220);
+}
 $('bakF').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const u = DB.restore(await f.text()); shut(); toast('Backup loaded.', u) } catch (x) { console.error(x); toast('That isn’t a yarn room backup.') } };
 const num = (i, lo, hi) => Math.min(hi, Math.max(lo, Math.round(+val(i)) || lo)), pick = n => $('shB').querySelector(`[name=${n}]:checked`)?.value;
 const F = {
