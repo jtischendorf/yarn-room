@@ -161,3 +161,4 @@ html,body{overscroll-behavior-y:none}dialog{overscroll-behavior:contain}
 .rows li.on2{grid-template-columns:minmax(0,1fr) auto}.rows li.on2 .sec{display:block;width:auto;min-height:44px;padding:0 16px}
 #bat [data-sw]{min-height:44px;border:1.500px solid #ddd1e4;border-radius:11px;padding:0 12px;font-weight:700;background:#fff;color:#1c1024;max-width:100%;font-size:16px}
 #yF.bare .xb,#yF.bare>.cs,#lab.one .tip2,#lab.one #labD{display:none}
+.gapb{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 18px;width:100%;margin:0 0 24px;padding:14px 18px;border-radius:16px;background:#fff1c4;color:#1c1024;text-align:left}.gapb span{font-weight:700;text-decoration:underline;text-underline-offset:3px}
