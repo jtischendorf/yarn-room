@@ -4,7 +4,7 @@ const KEY = 'yarn-room-4', OLD = ['yarn-room-3', 'yarn-room-2', 'yarn-room-1'], 
 let S = null, heard = () => {}, warn = () => {};
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch (e) { console.error(e); warn('This browser is out of room, so that change may not be kept. Save a backup from the menu.') } };
 // Every record as text, so a change can be found by comparing before and after.
-const LISTS = ['yarn', 'made', 'totes', 'log'], snap = () => { const m = new Map; for (const c of LISTS) for (const x of S[c]) m.set(c + '/' + x.id, JSON.stringify(x)); for (const k of ['size', 'demo', 'who', 'names']) if (S[k] !== undefined) m.set('info/' + k, JSON.stringify(S[k])); return m };
+const LISTS = ['yarn', 'made', 'totes', 'log'], snap = () => { const m = new Map; for (const c of LISTS) for (const x of S[c]) m.set(c + '/' + x.id, JSON.stringify(x)); for (const k of ['size', 'demo', 'who', 'names', 'kit']) if (S[k] !== undefined) m.set('info/' + k, JSON.stringify(S[k])); return m };
 // Puts one record in place. The object itself stays the same, so open forms keep pointing at the right thing.
 const put = (key, text) => { const i = key.indexOf('/'), c = key.slice(0, i), k = key.slice(i + 1); if (c === 'info') { if (text == null) delete S[k]; else S[k] = JSON.parse(text); return }
   const l = S[c], at = l.findIndex(x => x.id === k); if (text == null) { if (at >= 0) l.splice(at, 1); return } const d = JSON.parse(text); if (at < 0) return void l.push(d); const o = l[at]; for (const p in o) if (!(p in d)) delete o[p]; Object.assign(o, d) };
@@ -20,7 +20,7 @@ const DB = window.DB = {
   me: '', room: '', COUNTS, by: x => x.by || DB.room, crew: () => [...new Set([DB.room, ...Object.keys(S.names || {})])].filter(DB.nameOf), nameOf: u => u && (S.names?.[u] || (u === DB.room ? S.who : '')) || '', shared: () => DB.crew().length > 1,
   get s() { return S }, on: f => heard = f, onWarn: f => warn = f, id, sum,
   // The list holds everything that goes in totes. Hooks, scissors and the like are marked thing, and stay out of the yarn's numbers.
-  get yarns() { return S.yarn.filter(y => !y.thing) }, get things() { return S.yarn.filter(y => y.thing) },
+  get yarns() { return S.yarn.filter(y => !y.thing) }, get things() { return S.yarn.filter(y => y.thing && !y.tool) },
   yarn: i => S.yarn.find(y => y.id === i), made: i => S.made.find(m => m.id === i), tote: i => S.totes.find(t => t.id === i),
   total: y => sum(y.stock), out: y => sum(y.wip), parts: y => sum(y.parts), partsOut: y => sum(y.partOut), has: y => sum(y.stock) + sum(y.parts), busy: y => sum(y.wip) + sum(y.partOut), bump(o, k, n) { const v = Math.max(0, (o[k] || 0) + n); if (v) o[k] = v; else delete o[k] }, left: m => m.done ? Math.max(0, m.qty - m.out.reduce((a, o) => a + o.n, 0)) : 0,
   byCode: c => S.yarn.filter(y => y.codes.includes(c)),
@@ -35,7 +35,7 @@ const DB = window.DB = {
   went: y => { const o = {}, add = (p, n, k) => { const x = o[p] ||= {n: 0, part: 0}; x.n += n; x.part += k }; for (const l of S.log) if (l.k === 'use' && l.y === y.id) add(l.p || '', l.n, l.part || 0); for (const p in y.wip) if (p) add(p, y.wip[p], 0); for (const p in y.partOut) if (p) add(p, 0, y.partOut[p]); return Object.entries(o).map(([p, x]) => ({m: DB.made(p), ...x})) },
   inTote: t => ({yarn: S.yarn.filter(y => y.stock[t] || y.parts[t]).map(y => ({y, n: y.stock[t] || 0, part: y.parts[t] || 0})), made: S.made.filter(m => m.done && m.tote === t && DB.left(m) > 0)}),
   // A location can be called anything. Its code is only what the barcode says, and never changes, so labels survive a new name.
-  newTote: (name, place, color) => { const code = next(S.totes, 'T'), t = {id: id('t'), code, name: name || 'Location ' + +code.slice(1), place, color}; S.totes.push(t); return t },
+  newTote: (name, place, color, spot) => { const code = next(S.totes, 'T'), t = {id: id('t'), code, name: name || 'Location ' + +code.slice(1), place, color, ...(spot && {spot: true})}; S.totes.push(t); return t },
   get places() { return S.totes.slice().sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true, sensitivity: 'base'})) },
   newMade: d => { const m = {id: id('m'), code: next(S.made, 'M'), name: '', kind: 'Other', qty: 1, done: '', tote: '', out: [], note: '', pic: '', started: now(), ...d}; S.made.push(m); return m },
   // Taking a skein out: it leaves the tote and counts as being used until its project is finished.
@@ -51,7 +51,7 @@ const DB = window.DB = {
   wip: p => S.yarn.filter(y => y.wip[p] || y.partOut[p]).map(y => ({y, n: y.wip[p] || 0, part: y.partOut[p] || 0})),
   gone: () => S.made.flatMap(m => m.out.map(o => ({...o, m}))),
   backup: () => JSON.stringify({app: 'yarn-room', ...S}),
-  restore(t) { const d = JSON.parse(t); if (d.app !== 'yarn-room' || !['yarn', 'made', 'log', 'totes'].every(k => Array.isArray(d[k]))) throw Error('not a backup'); return DB.change(() => { S = upgrade({v: d.v, yarn: d.yarn, made: d.made, log: d.log, totes: d.totes, size: d.size, who: d.who || S.who, ...(S.names && {names: S.names})}) }) },
+  restore(t) { const d = JSON.parse(t); if (d.app !== 'yarn-room' || !['yarn', 'made', 'log', 'totes'].every(k => Array.isArray(d[k]))) throw Error('not a backup'); return DB.change(() => { S = upgrade({v: d.v, yarn: d.yarn, made: d.made, log: d.log, totes: d.totes, size: d.size, ...(d.kit && {kit: d.kit}), who: d.who || S.who, ...(S.names && {names: S.names})}) }) },
   clear() { return DB.change(() => { S = {v: 2, yarn: [], made: [], log: [], totes: [], ...(S.who && {who: S.who}), ...(S.names && {names: S.names})}; DB.newTote('', '', '#1c7c7d') }) },
   start() { const get = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }; S = get(KEY);
     if (!S?.yarn) { S = OLD.map(get).find(d => d?.yarn && !(d.demo && [...d.yarn, ...d.made].every(x => /^[ym]\d+$/.test(x.id)))) || sample() } upgrade(S); heard() }
